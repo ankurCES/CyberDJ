@@ -1,0 +1,87 @@
+# AGENTS.md — working rules for coding agents (and humans) in CyberDJ
+
+This repo is an LLM-driven music harness: a **PySide6 (Qt) desktop app** that analyses
+music on device and generates/remixes songs as **Walzer** code, played by the **Walzer
+native Rust engine**. Read `SPEC.md` first — it is the source of truth for architecture.
+This file tells you how to work *inside* it without breaking things.
+
+## Prime directives
+
+1. **`SPEC.md` is law.** If code and spec disagree, fix one of them explicitly in the same
+   change; never let them drift silently.
+2. **Walzer is 0.x and unstable.** Never trust memory (yours or the model's) about its API.
+   `docs/walzer-notes.md` is the vendored, version-pinned digest of everything we use.
+   When touching engine/bridge code, re-read the notes and, if walzer was updated,
+   regenerate them from the pinned walzer checkout (`docs/API.md`, `native/music_engine.h`).
+3. **Secrets stay in `.env`** (git-ignored). Never log, print, or commit keys. Chat-dock
+   logging must redact anything matching `(API_)?KEY|TOKEN|SECRET`.
+4. **Downloaded music never leaves the machine.** No uploading, no committing audio,
+   no rehosting; ingests are user-initiated, personal-use (YouTube ToS). Don't add
+   features that violate that.
+5. **All engine access is serialised.** The Walzer C ABI requires every call on a handle
+   to be serialised; never touch the engine handle off the render thread; never lock in
+   the audio path. See SPEC §8.1 before touching `app/playback/`.
+
+## Setup (macOS / Linux)
+
+```sh
+# Python 3.12 pinned (3.14 has wheel gaps for librosa/PySide6)
+uv venv --python 3.12 .venv && source .venv/bin/activate   # or: python3.12 -m venv .venv
+pip install -e ".[dev]"          # PySide6, numpy, scipy, librosa, soundfile, yt-dlp, pytest…
+
+# Walzer native engine (Rust) → cdylib
+git clone https://github.com/DominikScholz/walzer third_party/walzer   # pinned tag, see docs/walzer-notes.md
+bash scripts/build-walzer.sh     # cargo build --release -p walzer → libmusic_engine.{dylib,so}
+
+# Compile sidecar (Node ≥ 22)
+cd engine-bridge && npm ci && cd ..
+
+cp .env.example .env             # then fill keys (MiniMax primary)
+```
+
+## Repo map
+
+| Path | What | Rules |
+|---|---|---|
+| `app/analysis/` | DSP feature extractors | numpy/librosa only; every extractor pure (WAV in → dict out); synthetic ground-truth tests |
+| `app/musicbrain/` | theory engine (Camelot, Euclid, mood, remix briefs) | no I/O, no LLM, no numpy-heavy code; pure + exhaustive unit tests |
+| `app/llm/` | provider clients, prompt builder, loops | no Qt imports; fake-LLM testable; bounded loops (SPEC §9.3) |
+| `app/playback/` | ctypes engine wrapper, render thread, QAudioSink | the only place ctypes appears; GIL-releasing calls; ring buffer ≥ 500 ms |
+| `app/ui/` | PySide6 widgets | no DSP, no LLM, no engine calls — everything through services |
+| `app/ingest/` | yt-dlp + ffmpeg wrappers | subprocess with timeouts; never shells out with user text unescaped |
+| `engine-bridge/` | Node sidecar compiling song JS → Score v2 | depends only on `walzerjs` + typescript; 10 s timeout; errors as `{line, message}` |
+| `native/` | build script + ctypes binding | binding must mirror `music_engine.h` 1:1 (checked by a test) |
+| `docs/walzer-notes.md` | pinned Walzer API digest | regenerate on version bumps only |
+| `tests/` | pytest | see SPEC §13 |
+
+## Conventions
+
+- Python: `ruff check && ruff format`, type hints required (`mypy` on `app/musicbrain` + `app/analysis`).
+- Commits: conventional (`feat:`, `fix:`, `docs:`, `engine:`, `ui:`); one logical change each.
+- Tests must fail without the change they guard (no tautological tests).
+- Any change to the analysis JSON must bump `schema: cyberdj.analysis/N` and update
+  `docs/` + prompt builder in the same commit.
+- Don't pin versions by hand in code — all pins live in `pyproject.toml` / `package.json`.
+
+## Agent recipes
+
+**Verify music end-to-end without the UI:**
+```sh
+python -m app.tools.render_demo      # demo score → WAV via engine
+python -m app.tools.analyze track.wav > analysis.json
+python -m app.tools.generate --brief brief.json --out song.music.js   # needs .env
+```
+If your change touches analysis, run the synthetic ground-truth suite first
+(`pytest tests/analysis -x`); if it touches the bridge, run the canary compile
+(`pytest tests/bridge -x`) and compare WAV hashes on your platform.
+
+**Bumping the Walzer version** (rare, deliberate):
+1. Update pin in `scripts/build-walzer.sh` + `engine-bridge/package.json`.
+2. Rebuild cdylib; regenerate `docs/walzer-notes.md` from the new checkout.
+3. Run golden-audio tests; if hashes change, update them *in a separate commit* with the
+   reason in the message.
+
+## Current phase
+
+M0 (repo + docs). Do not build ahead of the roadmap in SPEC §11 without an issue that
+amends the spec first.

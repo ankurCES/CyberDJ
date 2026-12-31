@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+third_party/
+node_modules/
+dist/
+build/
+*.wav
+*.mp3
+*.flac
+*.aiff
+artifacts/
+.DS_Store
