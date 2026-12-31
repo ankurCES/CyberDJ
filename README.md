@@ -24,7 +24,8 @@ analyser and a "DJ chat".
 | Walzer native engine via ctypes (`music_render`, `music_track_trim`, `music_intensity`, `music_sample`, seek/jump) | ✅ `app/playback` + `engine-bridge/` (Node sidecar) |
 | Remix of the analysed source: slice on downbeats → stage as samples → LLM re-arranges them | ✅ `app/analysis/slicing.py` (`samples(..., "cyberdj://samples")`) |
 | Qt UI: source deck + generated-loop deck, track lanes (live faders), intensity/volume, spectrum, transport, export WAV, chat dock, Skills tab | ✅ `app/ui` |
-| YouTube ingest (yt-dlp + ffmpeg) and local file import | ✅ `app/ingest` |
+| YouTube ingest (yt-dlp + ffmpeg) and local file import | ✅ `app/ingest` — live-verified (fetch → analyse → learner → remix) |
+| Mood pad (valence×arousal), 👍/👎 taste profile driving **likes** mode, **random** mode, slice-usage validator in the repair loop | ✅ `app/ui`, `app/profile`, `app/llm/agent.py` |
 | Reference CLI tools | `make demo`, `make analyze FILE=…`, `make generate MODE=… TEXT=…` |
 
 ## Quickstart (macOS / Linux)
@@ -44,7 +45,7 @@ cp .env.example .env    # fill MINIMAX_API_KEY (or any Anthropic/OpenAI-compatib
 
 # 4) run
 make ui         # the app (unsets foreign QT_PLUGIN_PATH — see below)
-make test       # 34 tests: theory, analysis, skills, bridge/engine, agent loops, UI smoke
+make test       # 38 tests: theory, analysis, skills, bridge/engine, agent loops, remix, profile, UI smoke
 ```
 
 > **Qt env gotcha:** if another Qt app on the machine exports `QT_PLUGIN_PATH` (e.g. an IDE
@@ -59,6 +60,17 @@ make demo                                        # compile + render the built-in
 make analyze FILE=some.wav                       # TrackAnalysis + self-evolving learner
 .venv/bin/python -m app.tools.generate --fake --out /tmp/out   # scripted LLM; full agent loop
 ```
+
+### Live-verified runs (MiniMax-M3 over the Anthropic-compatible endpoint)
+
+- **Create** — *"make a moody 118 bpm A minor techno groove, 8 bars"* → one shot, compile+render,
+  all four listen-back checks PASS (117.2 BPM, A minor 8A, −14.7 LUFS, 17.8 s).
+- **Remix from YouTube** — real video → yt-dlp WAV → on-device analysis → 4 downbeat slices →
+  LLM wrote "Golden Hour Layback House": source slices as bed/hook/chop/reversed pointer
+  (15 slice assets staged into the engine) + original house beat, first attempt hit two
+  compile errors (`Track "pad" appears more than once in song()`) which the repair loop fixed.
+- **Self-evolution** — the learner fired on a generated output and wrote
+  *"Learned style · 120 BPM · A minor · near Jazz"* into the user skill store.
 
 ## How it works
 

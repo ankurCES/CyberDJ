@@ -121,10 +121,13 @@ def build_brief(request: dict, analysis: Optional[dict], registry: list[Skill],
     # --- targets ---------------------------------------------------------
     targets: dict[str, Any] = {}
     src = compact_analysis(analysis) if analysis is not None else None
+    profile = request.get("profile") or None
     if request.get("bpm"):
         targets["bpm"] = float(request["bpm"])
     elif analysis is not None:
         targets["bpm"] = round(float(analysis["tempo"]["folded_bpm"]), 1)
+    elif profile and profile.get("bpm_mean"):
+        targets["bpm"] = float(profile["bpm_mean"])
     elif genre_skill is not None and genre_skill.params.get("bpm_band"):
         lo, hi = genre_skill.params["bpm_band"]
         targets["bpm"] = round(rng.uniform(lo, hi), 1)
@@ -189,8 +192,18 @@ def build_brief(request: dict, analysis: Optional[dict], registry: list[Skill],
         "skills_applied": applied,
         "constraints": constraints,
     }
-    if request.get("profile"):
-        brief["profile"] = request["profile"]
+    if profile:
+        brief["profile"] = profile
+        if profile.get("n_likes"):
+            genres = ", ".join(g["id"].replace("genre.", "") for g in profile.get("nearest_genres", [])) or "unspecified"
+            constraints.append(
+                f"User taste profile (from {profile['n_likes']} liked tracks): centre on ~{profile.get('bpm_mean')} BPM "
+                f"(stay within {profile.get('bpm_band')} BPM), nearest genres: {genres}, "
+                f"minor-leaning={profile.get('minorness')}, brightness={profile.get('brightness')}, "
+                f"swing={profile.get('swing')}, onset-density={profile.get('density')}. Bias groove, timbre and harmony toward this."
+            )
+        if profile.get("n_dislikes"):
+            constraints.append(f"User has disliked {profile['n_dislikes']} track(s): avoid repeating an obviously similar vibe to those.")
     if request.get("seed") is not None:
         brief["seed"] = request["seed"]
 

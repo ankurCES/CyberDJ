@@ -34,6 +34,28 @@ def extract_song(reply: str) -> tuple[Optional[str], Optional[dict]]:
     return js, side
 
 
+# ---------------------------------------------------------------- slice usage check
+
+def check_slices(brief: dict, compiled: CompiledSong, sidecar: dict | None = None) -> str | None:
+    """Remix/enhance briefs stage slices; the compiled score must actually play them.
+
+    Returns an error message for the repair loop, or None when the song is fine."""
+    want = [a["id"] for a in (brief.get("assets") or [])]
+    if not want:
+        return None
+    used = [a["id"] for a in compiled.manifest.get("assets", [])
+            if any(("slice" in a["id"] or a["id"].startswith("smp")) for _ in [0]) and "slice" in a["id"]]
+    if used:
+        return None
+    return (
+        "The song compiled, but it never plays the staged source slices. "
+        "You declared `samples({ ... }, \"cyberdj://samples\")` and a slice track (e.g. `const source = sound(\"slice_001 ...\")`), "
+        "but no slice asset reached the score — usually because that track was not passed in the tracks object of "
+        "`song({...}, { ... })`. Add the slice track to `song()`'s second argument, use ONLY these ids: "
+        + ", ".join(want) + ", and return the complete corrected module + sidecar."
+    )
+
+
 # ---------------------------------------------------------------- listen-back
 
 def _bpm_matches(got: float, target: float, tol: float = 0.03) -> bool:
@@ -168,6 +190,16 @@ class SongAgent:
             self._log(res, "compiled", f"tracks={[t['name'] for t in compiled.manifest.get('tracks', [])]} "
                                        f"assets={len(compiled.manifest.get('assets', []))}",
                       warnings=compiled.warnings)
+            slice_err = check_slices(brief, compiled, sidecar)
+            if slice_err is not None:
+                self._log(res, "slice_check_failed", slice_err[:160])
+                if repairs_left <= 0:
+                    res.error = slice_err
+                    return res
+                repairs_left -= 1
+                messages += [{"role": "assistant", "content": reply},
+                             {"role": "user", "content": "Compile OK, but: " + slice_err}]
+                continue
             # listen-back
             rendered = self.workdir / "render.wav"
             render_compiled(compiled, rendered, loops=1, tail=1.5, intensity=1.0)

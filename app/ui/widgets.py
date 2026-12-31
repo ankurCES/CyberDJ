@@ -163,3 +163,55 @@ class TrackLanes(QWidget):
             self._layout.addWidget(row)
             self._rows.append(row)
         self.updateGeometry()
+
+
+class MoodPad(QWidget):
+    """2-D valence × arousal pad (Russell's circumplex): click/drag to set the mood."""
+    mood_changed = Signal(float, float)      # valence −1..1, arousal −1..1
+
+    QUADS = [("angry / dark", -1, 1), ("euphoric", 1, 1), ("melancholic", -1, -1), ("content", 1, -1)]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(150, 110)
+        self.setMaximumWidth(190)
+        self.valence = 0.0
+        self.arousal = 0.0
+        self.touched = False
+
+    def set_mood(self, v: float, a: float, touched: bool = True) -> None:
+        self.valence = max(-1.0, min(1.0, float(v)))
+        self.arousal = max(-1.0, min(1.0, float(a)))
+        self.touched = touched
+        self.update()
+
+    def value(self) -> tuple[float, float]:
+        return self.valence, self.arousal
+
+    def _set_from_pos(self, x: int, y: int) -> None:
+        w, h = max(self.width(), 1), max(self.height(), 1)
+        self.set_mood((x / w) * 2 - 1, 1 - (y / h) * 2, True)
+        self.mood_changed.emit(self.valence, self.arousal)
+
+    def mousePressEvent(self, ev):
+        self._set_from_pos(int(ev.position().x()), int(ev.position().y()))
+
+    def mouseMoveEvent(self, ev):
+        if ev.buttons():
+            self._set_from_pos(int(ev.position().x()), int(ev.position().y()))
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        w, h = self.width(), self.height()
+        quads = [QColor(200, 90, 70, 60), QColor(230, 190, 80, 60), QColor(80, 110, 190, 60), QColor(80, 170, 140, 60)]
+        for i, q in enumerate(quads):
+            p.fillRect(int((i % 2) * w / 2), int((i // 2) * h / 2), w // 2, h // 2, q)
+        p.setPen(QPen(QColor(255, 255, 255, 60), 1))
+        p.drawLine(w // 2, 0, w // 2, h); p.drawLine(0, h // 2, w, h // 2)
+        p.setPen(TXT); p.setFont(QFont("Helvetica", 8))
+        p.drawText(4, 12, "angry/dark"); p.drawText(w - 58, 12, "euphoric")
+        p.drawText(4, h - 4, "melancholic"); p.drawText(w - 52, h - 4, "content")
+        x = int((self.valence + 1) / 2 * w); y = int((1 - self.arousal) / 2 * h)
+        p.setPen(QPen(PLAY, 2)); p.setBrush(QColor(255, 93, 93, 180))
+        p.drawEllipse(x - 5, y - 5, 10, 10)
+        p.end()

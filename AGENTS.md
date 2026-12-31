@@ -112,9 +112,11 @@ If your change touches analysis, run the synthetic ground-truth suite first
 
 ## Current phase
 
-M1–M5 are implemented and verified on macOS (engine bridge, playback service, analysis,
-LLM agent loops, skills library + self-evolving learner, Qt UI smoke). Next: M6 YouTube +
-remix polish, M7 harness modes (mood pad, likes profile), optional stems.
+M0–M7 are implemented and verified on macOS: engine bridge, playback service, analysis, LLM
+agent loops (with `check_slices`), skills library + self-evolving learner, Qt UI, YouTube
+ingest (live), remix with staged slices (live), mood pad, likes profile, random mode, export.
+38 tests green. Natural next steps: optional Demucs stems, temporal remix of longer tracks,
+packaging (py2app/PyInstaller).
 
 ### Verified commands (from the implementation session)
 

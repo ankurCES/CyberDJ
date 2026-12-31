@@ -585,6 +585,13 @@ Generated artifacts live per-project in the app-data dir; `.env` stays in the wo
 | **M6** YouTube + remix | ingest, slicing, sample staging, lanes/mixer | remix a real YouTube track with ≥1 staged slice audible |
 | **M7** harness polish | mood pad, likes profile, random mode, export | all four modes produce valid songs; profile influences output |
 
+**Status (2026-12-31):** M0–M7 implemented and verified on macOS. Live with MiniMax-M3:
+create (one-shot, all listen-back checks pass), remix (YouTube ingest → slices → staged slices
+audibly replayed → verdict pass), YouTube ingest, learner lifecycle on real + generated audio
+(a generated remix produced a new *learned style* skill). 38 tests green. Additions beyond
+the original plan: `check_slices()` validator in the repair loop (a remix must actually play
+its slices), chord-symbol key check for listen-back (`app/musicbrain/chords.py`).
+
 ---
 
 ## 13. Risks & mitigations

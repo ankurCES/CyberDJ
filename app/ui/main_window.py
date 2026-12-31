@@ -19,12 +19,13 @@ from app.analysis.slicing import make_slices
 from app.ingest.youtube import fetch_youtube, import_local
 from app.llm.agent import SongAgent
 from app.paths import data_dir
+from app.profile.store import ProfileStore
 from app.playback.render import render_compiled
 from app.skills.learner import observe
 from app.skills.registry import load_builtin
 from app.skills.store import SkillStore
 from app.ui.player import PlaybackService
-from app.ui.widgets import DeckWidget, SpectrumWidget, TrackLanes
+from app.ui.widgets import DeckWidget, MoodPad, SpectrumWidget, TrackLanes
 
 MODES = ["create", "mood", "remix", "enhance", "random", "likes"]
 MOODS = {"auto": None, "euphoric": (0.6, 0.6), "content": (0.6, -0.3), "angry/dark": (-0.6, 0.6),
@@ -37,6 +38,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("CyberDJ — LLM music harness on Walzer")
         self.resize(1280, 860)
         self.store = SkillStore()
+        self.profile = ProfileStore()
         self.builtin = load_builtin()
         self.registry = self.builtin + self.store.list_learned()
         self.analysis: dict | None = None
@@ -85,6 +87,18 @@ class MainWindow(QMainWindow):
         mix.addWidget(QLabel("Volume")); self.volume = QSlider(Qt.Orientation.Horizontal); self.volume.setRange(0, 150); self.volume.setValue(100); mix.addWidget(self.volume, 1)
         lv.addLayout(mix)
         self.spectrum = SpectrumWidget(); lv.addWidget(self.spectrum)
+        mood_row = QHBoxLayout()
+        mood_row.addWidget(QLabel("Mood pad"))
+        self.mood_pad = MoodPad(); mood_row.addWidget(self.mood_pad)
+        side = QVBoxLayout()
+        like_row = QHBoxLayout()
+        self.like_btn = QPushButton("👍 Like"); self.dislike_btn = QPushButton("👎 Dislike")
+        like_row.addWidget(self.like_btn); like_row.addWidget(self.dislike_btn); like_row.addStretch(1)
+        side.addLayout(like_row)
+        self.taste_label = QLabel("Rate analysed tracks to build a taste profile for likes mode.")
+        self.taste_label.setWordWrap(True); side.addWidget(self.taste_label); side.addStretch(1)
+        mood_row.addLayout(side, 1)
+        lv.addLayout(mood_row)
         tr = QHBoxLayout()
         self.play_btn = QPushButton("▶ Play"); self.play_btn.setFixedWidth(90); tr.addWidget(self.play_btn)
         self.stop_btn = QPushButton("■ Stop"); self.stop_btn.setFixedWidth(80); tr.addWidget(self.stop_btn)
@@ -125,6 +139,8 @@ class MainWindow(QMainWindow):
         self.gen_btn.clicked.connect(self.generate)
         self.ask_edit.returnPressed.connect(self.generate)
         self.export_btn.clicked.connect(self.export_wav)
+        self.like_btn.clicked.connect(lambda: self.rate_source(+1))
+        self.dislike_btn.clicked.connect(lambda: self.rate_source(-1))
         self.player.position_changed.connect(self._on_position)
         self.player.state_changed.connect(self._on_state)
         self.player.chunk_rendered.connect(self._on_chunk)
@@ -203,8 +219,17 @@ class MainWindow(QMainWindow):
                     "enhance": "add a background groove under this track", "random": "surprise me", "likes": "make something I would like"}[mode]
         moodv = MOODS[self.mood_combo.currentText()]
         req = {"mode": mode, "text": text}
-        if moodv:
+        if self.mood_pad.touched:
+            req["valence"], req["arousal"] = self.mood_pad.value()
+        elif moodv:
             req["valence"], req["arousal"] = moodv
+        if mode == "likes":
+            prof = self.profile.summary(self.builtin)
+            if prof:
+                req["profile"] = prof
+                self.log(f"likes profile: {prof['n_likes']} likes · centre {prof['bpm_mean']} BPM · genres {[g['id'] for g in prof['nearest_genres']]}")
+            else:
+                self.log("likes profile is empty — rate some analysed tracks first (👍/👎); writing a generic track.")
         if self.bpm_spin.value():
             req["bpm"] = float(self.bpm_spin.value())
         if self.bars_spin.value():
@@ -266,6 +291,14 @@ class MainWindow(QMainWindow):
             self.log(f"SKILLS (from output): {res.learned_from_output['outcome']} — {res.learned_from_output['message']}")
             self.learn_label.setText(f"Last output observation: {res.learned_from_output['outcome']} — {res.learned_from_output['message']}")
         self.refresh_skills()
+
+    def rate_source(self, rating: int) -> None:
+        if self.analysis is None:
+            self.log("Analyse a track first, then rate it to teach the likes profile."); return
+        self.profile.rate(self.analysis, rating)
+        c = self.profile.counts()
+        self.taste_label.setText(f"Taste profile: 👍 {c['likes']} · 👎 {c['dislikes']} (likes mode uses these)")
+        self.log(f"Rated current track {'👍' if rating > 0 else '👎'} — profile now 👍 {c['likes']} / 👎 {c['dislikes']}")
 
     # ---------------------------------------------------------------- playback/UI updates
     def _on_position(self, pos: float, loop: float) -> None:

@@ -10,7 +10,7 @@ os.environ.pop("QML2_IMPORT_PATH", None)
 
 pytest.importorskip("PySide6")
 
-from tests.test_agent import GOOD  # noqa: E402
+from tests.test_remix_agent import REMIX_REPLY  # noqa: E402
 
 
 @pytest.fixture()
@@ -24,7 +24,7 @@ def app_env(tmp_path, monkeypatch):
 def test_window_builds_and_generates(app_env, tmp_path, synth_dir, analyses, monkeypatch):
     from app.llm.fake import FakeClient
     import app.llm.client as client_mod
-    monkeypatch.setattr(client_mod, "LLMClient", lambda: FakeClient([GOOD]))
+    monkeypatch.setattr(client_mod, "LLMClient", lambda: FakeClient([REMIX_REPLY]))
     from app.ui.main_window import MainWindow
     w = MainWindow(enable_audio=False)
     w.resize(1280, 860)
@@ -44,9 +44,9 @@ def test_window_builds_and_generates(app_env, tmp_path, synth_dir, analyses, mon
         app_env.processEvents()
         time.sleep(0.05)
     assert w.compiled is not None, w.chat_log.toPlainText()[-500:]
-    assert w.player.tracks and len(w.player.tracks) == 5
+    assert w.player.tracks and len(w.player.tracks) == 6
     text = w.chat_log.toPlainText()
-    assert "SONG: Loop A" in text and "listen-back bpm: PASS" in text
+    assert "SONG: Slice Remix" in text and "listen-back bpm: PASS" in text
     assert w.song_deck.peaks is not None
     app_env.processEvents()
     # live controls are wired
@@ -57,6 +57,12 @@ def test_window_builds_and_generates(app_env, tmp_path, synth_dir, analyses, mon
     for _ in range(10):
         app_env.processEvents(); time.sleep(0.02)
     w.player.stop()
+    # mood pad + taste profile
+    w.mood_pad.set_mood(-0.6, 0.6)
+    assert w.mood_pad.touched and w.mood_pad.value() == (-0.6, 0.6)
+    w.like_btn.click()
+    assert w.profile.counts()["likes"] == 1
+    assert "Taste profile" in w.taste_label.text()
     pix = w.grab()
     assert pix.width() == 1280
     w.close()
