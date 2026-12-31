@@ -10,7 +10,7 @@ few lines of readable code — rendered by Walzer's native Rust engine, in a PyS
 desktop UI with waveform decks, beat grids, section maps, live track faders, a spectrum
 analyser and a "DJ chat".
 
-![CyberDJ main window](docs/images/ui-screenshot.png)
+![CyberDJ three.js UI — live run: YouTube-derived source analysis + compiled remix song playing](docs/images/ui-screenshot.png)
 
 ## What works today
 
@@ -23,7 +23,7 @@ analyser and a "DJ chat".
 | Generate → compile → **repair with Walzer's line-numbered errors** → render → **listen back** (re-analyse own audio vs brief) | ✅ `app/llm/agent.py` |
 | Walzer native engine via ctypes (`music_render`, `music_track_trim`, `music_intensity`, `music_sample`, seek/jump) | ✅ `app/playback` + `engine-bridge/` (Node sidecar) |
 | Remix of the analysed source: slice on downbeats → stage as samples → LLM re-arranges them | ✅ `app/analysis/slicing.py` (`samples(..., "cyberdj://samples")`) |
-| Qt UI: source deck + generated-loop deck, track lanes (live faders), intensity/volume, spectrum, transport, export WAV, chat dock, Skills tab | ✅ `app/ui` |
+| **three.js 3D UI** (QWebEngineView + QWebChannel): bloom-lit scene — glowing core, radial spectrum halo, source/song waveform rings, 7k spectrum-reactive particles, volumetric light shafts, ACES tone mapping — inside a dark glass HUD (source card, mood pad, track faders, transport, DJ chat, skills modal, toasts) | ✅ `ui-web/` + `app/ui/web_window.py` (classic Qt window kept as fallback: `CYBERDJ_CLASSIC_UI=1`) |
 | YouTube ingest (yt-dlp + ffmpeg) and local file import | ✅ `app/ingest` — live-verified (fetch → analyse → learner → remix) |
 | Mood pad (valence×arousal), 👍/👎 taste profile driving **likes** mode, **random** mode, slice-usage validator in the repair loop | ✅ `app/ui`, `app/profile`, `app/llm/agent.py` |
 | Reference CLI tools | `make demo`, `make analyze FILE=…`, `make generate MODE=… TEXT=…` |
@@ -45,7 +45,7 @@ cp .env.example .env    # fill MINIMAX_API_KEY (or any Anthropic/OpenAI-compatib
 
 # 4) run
 make ui         # the app (unsets foreign QT_PLUGIN_PATH — see below)
-make test       # 38 tests: theory, analysis, skills, bridge/engine, agent loops, remix, profile, UI smoke
+make test       # 39 tests: theory, analysis, skills, bridge/engine, agent loops, remix, profile, classic UI + WebEngine bridge tests
 ```
 
 > **Qt env gotcha:** if another Qt app on the machine exports `QT_PLUGIN_PATH` (e.g. an IDE
@@ -72,6 +72,27 @@ make analyze FILE=some.wav                       # TrackAnalysis + self-evolving
 - **Self-evolution** — the learner fired on a generated output and wrote
   *"Learned style · 120 BPM · A minor · near Jazz"* into the user skill store.
 
+## The UI
+
+The default window is a **three.js** scene (`ui-web/`, three.js 0.188 vendored locally — no CDN)
+rendered by a **QWebEngineView** and driven over **QWebChannel**:
+
+- **Scene** — displaced fresnel core + wireframe shell, 288-instance radial spectrum halo
+  (bass → magenta, mids → violet/cyan, highs → lime), source & generated-loop **waveform rings**
+  from the analysed peaks, a 7,000-point **particle projection** of the spectrum (custom GLSL,
+  additive), **volumetric light shafts** (additive noise-streaked cones) pulsing with the bass,
+  starfield, floor rings, **UnrealBloom** post-processing + ACES tone mapping.
+- **HUD** (HTML/CSS glassmorphism) — source analysis card (BPM/key/Camelot/LUFS/sections/mood
+  badges), mood pad (valence×arousal canvas), song track faders → `music_track_trim`,
+  transport + intensity/volume → `music_intensity`, DJ chat, skills modal (learned skills
+  highlighted), toasts for "new style learned" / "song ready".
+- **Bridge** — Python pushes a ~20 Hz state JSON (spectrum, peaks, position, analysis, tracks,
+  mood, profile, busy) via `bridge.state`; the HUD sends actions via `bridge.cmd(action, payload)`
+  (`play`, `seek`, `trim`, `intensity`, `generate`, `mood`, `rate`, `fetch`, `open`, `export`, `hello`…).
+- `ui-web/` is served to the WebEngine from a localhost `UiServer` (file:// blocks ES modules).
+  **Demo mode**: open the page without Qt (or `python tools/web_shot.py out.png`) to preview the
+  visuals with synthetic data. `CYBERDJ_CLASSIC_UI=1` forces the original Qt-widget window.
+
 ## How it works
 
 ```
@@ -83,7 +104,7 @@ YouTube / file ─▶ ingest (yt-dlp, ffmpeg)
       ─▶ compile sidecar (walzerjs, Node) ── errors: "Line N: …" ──▶ repair loop (≤3)
       ─▶ Walzer native engine (Rust cdylib, ctypes): stage samples → load Score v2 → render
       ─▶ listen-back: re-analyse own render vs targets (BPM, key by chord symbols, loudness, duration) → revise (≤2)
-      ─▶ Qt UI: deck waveforms · beat grid · sections · playhead · lanes/faders · spectrum · chat · skills tab
+      ─▶ three.js UI (WebEngine + QWebChannel): bloom scene · spectrum halo · waveform rings · particles · light shafts · glass HUD
 ```
 
 ### The self-evolving skills loop

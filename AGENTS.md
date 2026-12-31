@@ -56,7 +56,8 @@ cp .env.example .env             # then fill keys (MiniMax primary)
 | `app/skills/` | builtin skills (creation, remix, engineering, dj, genre), registry, matcher, **self-evolving learner**, store | builtin = versioned researched data (md+yaml); learner = deterministic, unit-tested on synthetic styles; learned store = user data dir, never in repo |
 | `app/llm/` | provider clients, prompt builder, loops | no Qt imports; fake-LLM testable; bounded loops (SPEC §10.3) |
 | `app/playback/` | ctypes engine wrapper, render thread, QAudioSink | the only place ctypes appears; GIL-releasing calls; ring buffer ≥ 500 ms |
-| `app/ui/` | PySide6 widgets | no DSP, no LLM, no engine calls — everything through services |
+| `app/ui/` | PySide6 widgets + `web_window.py` (WebEngine host + QWebChannel bridge) | no DSP, no LLM, no engine calls — everything through services; `classic_window.py` = fallback UI; `main_window.py` = chooser |
+| `ui-web/` | **three.js 3D frontend** (scene, HUD, bridge glue) | no bundler/build step: plain ES modules + committed `vendor/three` + `vendor/qwebchannel.js`; never load from a CDN; must run in demo mode (no Qt) via `tools/web_shot.py`; HUD must stay usable if WebGL init fails |
 | `app/ingest/` | yt-dlp + ffmpeg wrappers | subprocess with timeouts; never shells out with user text unescaped |
 | `engine-bridge/` | Node sidecar compiling song JS → Score v2 | depends only on `walzerjs` + typescript; 10 s timeout; errors as `{line, message}` |
 | `native/` | build script + ctypes binding | binding must mirror `music_engine.h` 1:1 (checked by a test) |
@@ -128,6 +129,18 @@ make demo                                   # compile + native render of the dem
 .venv/bin/python -m app.tools.learn_check track.wav [track2.wav]      # learner outcomes
 make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH)
 ```
+
+### UI rules (three.js frontend)
+
+- The page is served over `http://127.0.0.1:<port>` (`app/ui/web_server.py`) — `file://` blocks ES modules.
+- Python → JS: `bridge.state` (≤20 Hz compact JSON) / `bridge.log` / `bridge.skills`; JS → Python:
+  `bridge.cmd(action, payload)` (`hello` replays the log backlog after reconnect — keep it).
+- New HUD control = wire in `ui-web/main.js` `bindUI()` + `handle_cmd()` in `app/ui/web_window.py`.
+- Visual tuning knobs: bloom threshold/strength in `init3D()`, per-bar brightness in `render()`,
+  particle shader multipliers in `partMat`. Check with `python tools/web_shot.py /tmp/ui.png --wait 6`.
+- WebGL is unavailable under `QT_QPA_PLATFORM=offscreen` — the page must keep working (HUD only);
+  screenshots with 3D need the cocoa platform.
+- `CYBERDJ_CLASSIC_UI=1` selects the Qt-widget window (`classic_window.py`, still covered by `tests/test_ui.py`).
 
 ### Environment gotchas found on this machine
 

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>CyberDJ</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/jsm/" } }
+</script>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<div id="hud">
+  <!-- top bar -->
+  <header class="top panel">
+    <div class="brand"><span class="logo">CYBERDJ</span><span class="sub">LLM music harness · Walzer engine</span></div>
+    <div class="spacer"></div>
+    <div class="field"><input id="url" type="text" placeholder="https://www.youtube.com/watch?v=…" /><button class="btn" id="btn-fetch">FETCH</button></div>
+    <button class="btn" id="btn-open">OPEN FILE</button>
+    <div class="field" id="modes">
+      <button class="pill active" data-mode="create">Create</button>
+      <button class="pill" data-mode="mood">Mood</button>
+      <button class="pill" data-mode="remix">Remix</button>
+      <button class="pill" data-mode="enhance">Enhance</button>
+      <button class="pill" data-mode="random">Random</button>
+      <button class="pill" data-mode="likes">Likes</button>
+    </div>
+    <div class="field"><label>BPM</label><input id="bpm" type="number" min="0" max="200" placeholder="auto" /></div>
+    <div class="field"><label>Bars</label><input id="bars" type="number" min="0" max="64" placeholder="auto" /></div>
+    <div class="status" id="status"><span class="dot"></span><span id="status-text">CONNECTING</span></div>
+  </header>
+
+  <!-- left column -->
+  <aside class="left">
+    <section class="panel card" id="src-card">
+      <div class="h"><span class="h-t">Source</span><span class="hint" id="src-hint">no track loaded</span></div>
+      <div class="title" id="src-title">Drop in a track</div>
+      <div class="badges" id="src-badges"></div>
+      <div class="sections" id="src-sections"></div>
+      <div class="rate-row">
+        <button class="btn" id="btn-like">👍 Like</button>
+        <button class="btn" id="btn-dislike">👎 Dislike</button>
+        <span class="taste" id="taste">taste: —</span>
+      </div>
+    </section>
+
+    <section class="panel card" id="mood-card">
+      <div class="h"><span class="h-t">Mood</span><span class="hint" id="mood-hint">auto</span></div>
+      <canvas id="moodpad" width="560" height="208"></canvas>
+      <div class="hint">valence × arousal — drag to steer the brief</div>
+    </section>
+
+    <section class="panel card" id="tracks-card">
+      <div class="h"><span class="h-t">Song tracks</span><span class="hint" id="song-hint">—</span></div>
+      <div class="title" id="song-title" style="font-size:13px;color:#cfdcf2">no song yet</div>
+      <div class="badges" id="song-badges"></div>
+      <div class="tracks" id="tracks"></div>
+    </section>
+  </aside>
+
+  <!-- right column -->
+  <aside class="panel right" id="chat-panel">
+    <div class="h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <span class="h-t">DJ Chat</span>
+      <button class="btn" id="btn-skills" style="padding:5px 11px;font-size:11px">SKILLS</button>
+    </div>
+    <div id="chat-log"></div>
+    <div class="ask-row">
+      <input id="ask" type="text" placeholder="Ask the DJ: 'remix this darker', 'add a background beat', 'make a 120 bpm house groove'…" />
+      <button class="btn primary" id="btn-gen">GENERATE</button>
+    </div>
+  </aside>
+
+  <!-- bottom bar -->
+  <footer class="bottom panel">
+    <button class="play-btn" id="btn-play" title="Play / Pause">▶</button>
+    <button class="icon-btn" id="btn-stop" title="Stop">■</button>
+    <div class="pos-wrap">
+      <input id="pos" type="range" min="0" max="1000" value="0" />
+      <span class="time" id="time">0:00 / 0:00</span>
+    </div>
+    <div class="mix"><label>Intensity</label><input id="intensity" type="range" min="0" max="100" value="60" /></div>
+    <div class="mix"><label>Volume</label><input id="volume" type="range" min="0" max="150" value="100" /></div>
+    <button class="icon-btn" id="btn-export" title="Export WAV">⤓</button>
+  </footer>
+</div>
+
+<div id="skills-backdrop" class="hidden"></div>
+<div id="skills-modal" class="hidden">
+  <div class="h">
+    <span class="h-t">Skills library</span>
+    <span class="taste" id="skills-count"></span>
+    <span class="spacer"></span>
+    <button class="btn" id="btn-skills-reset" style="padding:5px 11px;font-size:11px">RESET LEARNED</button>
+    <button class="btn" id="btn-skills-close" style="padding:5px 11px;font-size:11px">CLOSE</button>
+  </div>
+  <div id="skills-body"></div>
+</div>
+
+<div id="toast"></div>
+
+<script src="./vendor/qwebchannel.js"></script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

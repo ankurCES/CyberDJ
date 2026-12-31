@@ -481,6 +481,15 @@ and a "what was learned" card after each novel first analysis
 
 - **Waveform strip**: per-file min/max peak bins (2,048/lane, precomputed like Walzer's
   editor); beat ticks + section shading overlays; click-to-seek; phrase-snapped loop brace.
+
+> **Implementation note (v0.3):** the UI ships as a **three.js frontend** (`ui-web/`) rendered by
+> `QWebEngineView` and bridged over `QWebChannel` — dark glass HUD over a bloom-lit WebGL scene:
+> fresnel core + wireframe shell, 288-instance radial spectrum halo, source/song waveform rings
+> built from the analysis peaks, 7,000-point spectrum-reactive particle field (custom GLSL),
+> volumetric light shafts (additive noise-streaked cones), starfield, floor rings, UnrealBloom +
+> ACES. Python pushes a ~20 Hz state JSON (`spectrum`, `peaks`, `position`, analysis, tracks,
+> mood, profile, busy); the HUD sends `cmd(action, payload)` actions. The original Qt-widget
+> layout above remains as the fallback window (`CYBERDJ_CLASSIC_UI=1`).
 - **Live spectrum**: 60 fps numpy FFT of the last rendered ring-buffer block → 48 log-band
   bars (QPainter), plus RMS meter (LUFS-ish ballistics).
 - **Chat dock** doubles as the *console of record*: every LLM turn, compile error, repair

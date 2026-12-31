@@ -1,4 +1,4 @@
-"""Offscreen UI smoke test: window builds, a full generate flow wires deck/lanes/chat."""
+"""Offscreen UI smoke test for the classic Qt window: builds, full generate flow wires deck/lanes/chat."""
 import os
 import time
 
@@ -25,7 +25,7 @@ def test_window_builds_and_generates(app_env, tmp_path, synth_dir, analyses, mon
     from app.llm.fake import FakeClient
     import app.llm.client as client_mod
     monkeypatch.setattr(client_mod, "LLMClient", lambda: FakeClient([REMIX_REPLY]))
-    from app.ui.main_window import MainWindow
+    from app.ui.classic_window import MainWindow
     w = MainWindow(enable_audio=False)
     w.resize(1280, 860)
     assert w.skills_table.rowCount() >= 33

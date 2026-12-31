@@ -1,0 +1,7 @@
+{
+  "name": "cyberdj-ui",
+  "private": true,
+  "version": "0.3.0",
+  "description": "CyberDJ three.js 3D interface (loaded by the PySide6 QWebEngineView shell)",
+  "dependencies": { "three": "0.188.0" }
+}
