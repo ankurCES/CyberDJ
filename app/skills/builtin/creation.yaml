@@ -1,0 +1,54 @@
+# CyberDJ builtin skills — music creation craft (researched; versioned).
+skills:
+  - id: creation.melody_and_hooks
+    kind: creation
+    name: Melody & hook writing
+    version: 1
+    knowledge: |
+      A hook is 2–4 bars, highly repeatable, with one memorable contour (rise–fall or fall–rise).
+      Anchor it to chord tones on strong beats, use passing/neighbour tones on weak beats.
+      Repetition beats novelty: state the motif, vary the tail (change last 1–2 notes), answer
+      the phrase in the next bar. Keep a short rhythmic cell (often Euclidean: 3,8 or 5,16) as the
+      hook's fingerprint. Range: stay inside a fifth–octave around the anchor; don't leap
+      randomly. In Walzer: note("...").sound("lead" or "pluck").scale("Root4:mode"); vary with
+      .every(2, p => p.transpose(2)) and answer phrases with .off(1, ...) or .superimpose(...).
+    params:
+      motif_bars: 2
+      phrase_bars: 4
+      hook_register: "c4-c5"
+
+  - id: creation.arrangement_arc
+    kind: creation
+    name: Arrangement arcs (8/16-bar phrases)
+    version: 1
+    knowledge: |
+      Structure beats randomness. Build in multiples of 8 or 16 bars: intro (filtered, sparse)
+      → verse/groove → build (rising filter, snare rolls, drops out the kick) → drop/chorus
+      (fullest: all layers, hottest master) → breakdown (strip to 1–2 elements) → drop 2 →
+      outro. Use intensity groups in song(): base groove ungrouped, melodic layer at 0.5,
+      peak/lead layer at 0.75–0.9. Use .during("0-8 16-24") windows per track so the arrangement
+      is readable in code. Raise and release energy: never two consecutive heavy sections without
+      a dip; every drop should be earned by a build. For loops: write the whole arc into the
+      loop and let the end lead back to the start.
+    params:
+      phrase_bars: 8
+      archetypes:
+        - {name: dj_peak, shape: "intro 8, groove 16, build 8, drop 16, breakdown 8, drop2 16, outro 8"}
+        - {name: radio_edit, shape: "intro 4, verse 8, chorus 8, verse 8, chorus 8, outro 4"}
+
+  - id: creation.groove_and_swing
+    kind: creation
+    name: Groove, swing & microtiming
+    version: 1
+    knowledge: |
+      Groove = accented, uneven-feeling repetition. Build drums from Euclidean cores:
+      four-on-the-floor = bd(4,16) with hats on the off-beat 8ths; boom-bap = kick 1 & 2-and,
+      snare 2 & 4, swung hats; broken = bd(3,8) or (5,16) rotated (the rotation changes where the
+      accent falls). Use .swing(amount, 4) for a swing ratio: 0.15–0.25 light, 0.3–0.5 heavy
+      (boom-bap, jazz).  .nudge(rand.range(-0.004, 0.004)) loosens mechanical timing.
+      Syncopation dial: low = marching, high = broken/funky. Keep snare on 2 & 4 for
+      perception; move the kick around it.
+    params:
+      swing_light: 0.2
+      swing_heavy: 0.4
+      euclid_cores: ["bd(4,16)", "sd(2,16,4)", "hh(8,16)", "rim(5,16)", "rim(3,8)", "tom(5,16,2)"]

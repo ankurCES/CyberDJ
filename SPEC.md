@@ -537,9 +537,9 @@ tracks[], uses_samples[], rationale}` (validated; a missing/invalid sidecar = on
 ### 10.3 The loops (bounded, logged)
 
 1. **Compile loop** (≤ 3): compile → on error append `{line, message}` → retry.
-2. **Listen loop** (≤ 2): offline render 2 loops → run analyser → compare vs brief
-   (BPM ±1, Camelot match, section RMS deltas, density estimate, LUFS) → numeric verdicts
-   back to LLM → revised song (goes through compile loop again).
+2. **Listen loop** (≤ 2): offline render 1 loop + tail → run analyser → compare vs brief
+   (BPM ±3 %, key/Camelot via the song's chord symbols — audio chroma is too noisy under drums —,
+   LUFS, loop duration) → numeric verdicts back to LLM → revised song (goes through compile loop again).
 3. **Accept gate**: validator (asset ids, sidecar consistency, silence detection on render)
    → success/fail banner in chat dock; failures keep the best-scoring attempt.
 

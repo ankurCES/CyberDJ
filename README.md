@@ -1,63 +1,102 @@
 # CyberDJ 🎧
 
-**An LLM-driven music harness.** Paste a YouTube link or drop a file — CyberDJ analyses
-the music **entirely on your device** (beats, key, structure, energy, timbre) and then a
+**An LLM-driven music harness.** Paste a YouTube link or drop a file — CyberDJ analyses the
+music **entirely on your device** (beats, key, structure, energy, timbre) and then a
 built-in LLM-DJ creates whatever you ask for: a brand-new beat, a remix of what you
 played, a background groove under it, a mood-shifted re-imagining — or just *surprise me*.
 
-Under the hood every piece of music is a [**Walzer**](https://github.com/DominikScholz/walzer)
-song — a few lines of readable code — rendered by Walzer's native Rust engine, and shown
-in a Qt UI with waveforms, beat grids, section maps and live track faders, in the spirit
-of the Walzer editor.
+Every piece of music is a [**Walzer**](https://github.com/DominikScholz/walzer) song — a
+few lines of readable code — rendered by Walzer's native Rust engine, in a PySide6 (Qt 6)
+desktop UI with waveform decks, beat grids, section maps, live track faders, a spectrum
+analyser and a "DJ chat".
 
-> Status: **planning / M0** — specification phase. See [SPEC.md](SPEC.md) for the full
-> architecture and [roadmap](SPEC.md#11-roadmap-each-phase-ships-something-usable).
+![CyberDJ main window](docs/images/ui-screenshot.png)
 
-## What it will do
+## What works today
 
-- 🔗 **Feed it a YouTube link** (or any local audio) — it downloads, decodes and analyses
-  the real sound waves on device: tempo, beat/downbeat grid, key (Camelot), energy curve,
-  song structure, timbre.
-- 🧠 **Ask the DJ** — an LLM you configure in `.env` (MiniMax-M3 by default) receives the
-  analysis plus a deterministic music-theory brief (harmonic compatibility, Euclidean
-  rhythm banks, groove profiles, mood→parameter mapping) and writes the music.
-- 🔁 **Real remixes** — the analysed track is sliced on phrase boundaries and staged into
-  the engine as samples, so remixes can literally replay the original recording — chopped,
-  re-arranged, filtered, sidechained.
-- 🎛️ **Interactive Qt UI** — deck waveform with beat grid and section map, per-track lanes
-  with live faders (Walzer `music_track_trim`), intensity automation, live spectrum
-  analyser, phrase-quantised transport.
-- ✍️ **Music you can read** — every result is a Walzer song module you can edit and
-  re-render; the LLM's compile errors and "listen-back" self-checks are fully logged.
-- 📚 **Skills library** — researched music-creation, remixing, DJ and sound-engineering
-  skills (plus ~18 genre fingerprints) are built in and injected into every brief.
-- 🧬 **Self-evolving** — the first analysis of a style it has never seen **learns a new
-  skill** (novelty gate → provisional → reinforced → stable) and future briefs use it;
-  learned skills live locally and are inspectable.
+| Capability | State |
+|---|---|
+| On-device analysis (BPM, DP beat/downbeat grid, key + Camelot, sections, energy, timbre, chord hints, mood) | ✅ `app/analysis` — verified against synthetic ground-truth tracks |
+| **Skills library** — 33 researched skills (creation, remix, sound engineering, DJ craft, theory, 18 genres) | ✅ `app/skills/builtin/*.yaml` |
+| **Self-evolving learner** — first analysis of an unseen style learns a new skill; repeats reinforce it; close skills merge | ✅ `app/skills/learner.py` (learned → reinforced → stable, audit log, freeze/reset) |
+| LLM song writer (Anthropic-compatible endpoint from `.env`; MiniMax-M3 by default; OpenAI-compatible fallback) | ✅ `app/llm` — live-verified |
+| Generate → compile → **repair with Walzer's line-numbered errors** → render → **listen back** (re-analyse own audio vs brief) | ✅ `app/llm/agent.py` |
+| Walzer native engine via ctypes (`music_render`, `music_track_trim`, `music_intensity`, `music_sample`, seek/jump) | ✅ `app/playback` + `engine-bridge/` (Node sidecar) |
+| Remix of the analysed source: slice on downbeats → stage as samples → LLM re-arranges them | ✅ `app/analysis/slicing.py` (`samples(..., "cyberdj://samples")`) |
+| Qt UI: source deck + generated-loop deck, track lanes (live faders), intensity/volume, spectrum, transport, export WAV, chat dock, Skills tab | ✅ `app/ui` |
+| YouTube ingest (yt-dlp + ffmpeg) and local file import | ✅ `app/ingest` |
+| Reference CLI tools | `make demo`, `make analyze FILE=…`, `make generate MODE=… TEXT=…` |
 
-## Architecture in one line
+## Quickstart (macOS / Linux)
+
+```sh
+# 1) Python 3.12 env
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python PySide6 "numpy<2.3" scipy librosa soundfile httpx python-dotenv pyyaml pytest yt-dlp
+
+# 2) Walzer engine + compiler (Rust cdylib + Node parser)
+git clone https://github.com/DominikScholz/walzer third_party/walzer
+cd third_party/walzer && npm ci && cargo build --release -p walzer && cd ../..
+(cd engine-bridge && npm install)
+
+# 3) LLM config
+cp .env.example .env    # fill MINIMAX_API_KEY (or any Anthropic/OpenAI-compatible endpoint)
+
+# 4) run
+make ui         # the app (unsets foreign QT_PLUGIN_PATH — see below)
+make test       # 34 tests: theory, analysis, skills, bridge/engine, agent loops, UI smoke
+```
+
+> **Qt env gotcha:** if another Qt app on the machine exports `QT_PLUGIN_PATH` (e.g. an IDE
+> shell), PySide6 picks up the wrong Qt plugins. `make ui` runs with
+> `env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH`; do the same manually if you launch
+> `python -m app.ui.app` yourself.
+
+**Try it headless without any network:**
+
+```sh
+make demo                                        # compile + render the built-in demo song
+make analyze FILE=some.wav                       # TrackAnalysis + self-evolving learner
+.venv/bin/python -m app.tools.generate --fake --out /tmp/out   # scripted LLM; full agent loop
+```
+
+## How it works
 
 ```
-YouTube/file → on-device DSP analysis → music-theory brief → LLM writes Walzer song
-→ Node sidecar compiles → Walzer Rust engine plays → Qt UI visualises & mixes
+YouTube / file ─▶ ingest (yt-dlp, ffmpeg)
+      ─▶ on-device analysis (librosa/numpy): BPM · beats · key/Camelot · sections · energy · timbre · chords · mood
+      ─▶ skills registry: 33 builtin + learned skills; fingerprint match → known | reinforce | LEARN new skill
+      ─▶ brief builder (music theory + matched skills + slice manifest + constraints)
+      ─▶ LLM (Anthropic-compatible, .env) → Walzer song JS + sidecar
+      ─▶ compile sidecar (walzerjs, Node) ── errors: "Line N: …" ──▶ repair loop (≤3)
+      ─▶ Walzer native engine (Rust cdylib, ctypes): stage samples → load Score v2 → render
+      ─▶ listen-back: re-analyse own render vs targets (BPM, key by chord symbols, loudness, duration) → revise (≤2)
+      ─▶ Qt UI: deck waveforms · beat grid · sections · playhead · lanes/faders · spectrum · chat · skills tab
 ```
 
-Details: [SPEC.md](SPEC.md) · agent rules: [AGENTS.md](AGENTS.md).
+### The self-evolving skills loop
+
+- **First analysis of any content hash** runs the learner (`app/skills/learner.py`):
+  fingerprint → nearest-skill distance over the registry →
+  `≤ TAU_MATCH` known/reinforce · `> TAU_NOVEL` **learn** (new `learned_style` skill YAML in
+  `<appdata>/skills/learned/`, status `provisional` → `reinforced` → `stable` at 5 observations,
+  parent = nearest builtin) · converging learned skills merge.
+- Learned skills live locally (`~/Library/Application Support/CyberDJ/skills` or
+  `~/.local/share/CyberDJ/skills`), are data + prompt text (never code), and every moment is
+  logged to `events.jsonl`. The brief builder injects the top matching skills — learned ones
+  first when relevant — into the LLM prompt and lets their params shape the brief.
+- The learner also runs on **generated output** (`learn_from_output`), so the library grows
+  from what the harness makes as well as from what it analyses.
+
+Full architecture and research base: [SPEC.md](SPEC.md). Agent rules: [AGENTS.md](AGENTS.md).
+Pinned Walzer API digest: [docs/walzer-notes.md](docs/walzer-notes.md) · LLM cheat-sheet: [docs/walzer-prompt.md](docs/walzer-prompt.md).
 
 ## Platforms
 
-macOS (Apple Silicon) and Linux (x86_64/aarch64). Windows: unplanned for v1.
-
-## Prerequisites (when the code lands)
-
-- Python 3.12, Node.js ≥ 22, Rust (stable), ffmpeg; `yt-dlp` for YouTube ingest.
-- A `.env` in the workspace with your LLM config (see `.env.example`):
-  MiniMax (Anthropic-compatible endpoint) is the default provider; any
-  Anthropic- or OpenAI-compatible endpoint works.
+macOS (Apple Silicon) and Linux. Windows: unplanned for v1.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Walzer is MIT. Third-party notices will be maintained as
-code lands. Downloaded/streamed media remains the property of its rights holders; ingest
-is for personal, local use at your own responsibility.
-
+MIT — see [LICENSE](LICENSE). Walzer is MIT. Downloaded/streamed media remains the property
+of its rights holders; ingest is local, personal, user-initiated (you are responsible for
+compliance with the source site's terms).

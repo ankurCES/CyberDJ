@@ -112,6 +112,27 @@ If your change touches analysis, run the synthetic ground-truth suite first
 
 ## Current phase
 
-M1–M5 (engine bridge → playback shell → analysis → LLM creation → skills). M0 docs are
-merged. Do not build ahead of the roadmap in SPEC §12 without an issue that amends the
-spec first.
+M1–M5 are implemented and verified on macOS (engine bridge, playback service, analysis,
+LLM agent loops, skills library + self-evolving learner, Qt UI smoke). Next: M6 YouTube +
+remix polish, M7 harness modes (mood pad, likes profile), optional stems.
+
+### Verified commands (from the implementation session)
+
+```sh
+make test                                   # 34 tests (13.6 s; UI smoke included, offscreen)
+make demo                                   # compile + native render of the demo song
+.venv/bin/python -m app.tools.generate --fake --out /tmp/out          # scripted LLM agent loop
+.venv/bin/python -m app.tools.generate --mode create --text "…" --bpm 118 --bars 8 --key "A minor" --camelot 8A
+.venv/bin/python -m app.tools.learn_check track.wav [track2.wav]      # learner outcomes
+make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH)
+```
+
+### Environment gotchas found on this machine
+
+- `numpy<2.3` is required (numba 0.63b1 in the venv breaks on numpy 2.6: `np.row_stack`).
+- Qt children inherit a foreign `QT_PLUGIN_PATH` when launched from another Qt app's
+  shell — always launch the UI through `make ui` (or unset `QT_PLUGIN_PATH`/`QML2_IMPORT_PATH`).
+- The `key` listen-back check is computed from the song's **chord symbols**
+  (`app/musicbrain/chords.py`), not from audio chroma: a generated song's chords are
+  quiet under drums and chroma key detection is unreliable there. Audio key is still
+  reported in the detail string.

@@ -1,0 +1,48 @@
+# CyberDJ builtin skills — DJ craft (researched; versioned).
+skills:
+  - id: dj.phrase_and_transitions
+    kind: dj
+    name: Phrase-aligned transitions
+    version: 1
+    knowledge: |
+      Mix in phrases, not bars: 8 or 16 bars so sections line up (Walzer bars = 4 beats).
+      The incoming track should start its section on the same bar the outgoing starts a new
+      one. Order: bring the new track in under the outgoing (beatmatch first), swap the bass
+      on a downbeat, then fade the old out over 8–16 bars. Never cut mid-phrase unless you're
+      doing a deliberate drop/re-drop. Give the transition an arc: filter the outgoing up while
+      the new track's highs come in. For a DJ-style song, structure the loop as
+      intro → groove → lead → breakdown → drop so it can be mixed in and out at phrase edges.
+    params:
+      phrase_bars: 8
+      transition_bars: 16
+
+  - id: dj.harmonic_and_energy_mixing
+    kind: dj
+    name: Harmonic mixing & energy management
+    version: 1
+    knowledge: |
+      Camelot wheel: mix in the same key, a ±1 neighbour (5th up/down), or the relative
+      major/minor (same number, A↔B). Moving ±2 is an "energy boost" transition — usable for
+      lifts. Avoid clashes: material from keys 2+ steps apart on the wheel will beat/fight.
+      Energy curve: warm up lower (fewer layers, darker), peak near the end with the hottest
+      layers, never hold peak too long. When remixing a source, state its Camelot code and
+      choose: same key (safe), relative (mood flip), +1 (lift) or −1 (darken). BPM: change
+      ≤ ±4% between tracks in a mix; for a remix keep the source tempo unless the request
+      says otherwise.
+    params:
+      compatible_moves: ["same", "±1", "relative"]
+      bpm_jump_limit_pct: 4
+
+  - id: dj.energy_and_set_reading
+    kind: dj
+    name: Reading a floor — energy & pacing
+    version: 1
+    knowledge: |
+      The floor responds to contrast: tension (build, filter, drop-out) then release (drop).
+      Alternate high and medium energy; every 3–4 high-energy tracks give a breather (breakdown,
+      half-time, ambient interlude). Peak-time = more percussion, faster, brighter, louder
+      drops. Ambient/warm-up = fewer layers, lower tempo, longer reverb. For an automated
+      set-style arrangement (mood mode), follow an energy-arc archetype and use intensity
+      groups as the fader.
+    params:
+      high_energy_tracks_before_breather: 3

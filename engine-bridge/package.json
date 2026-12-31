@@ -1,0 +1,13 @@
+{
+  "name": "cyberdj-engine-bridge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Compiles Walzer song modules to Score v2 JSON + PCM for the CyberDJ engine",
+  "type": "module",
+  "scripts": {
+    "compile": "tsx compile.mts"
+  },
+  "dependencies": {
+    "tsx": "^4.19.0"
+  }
+}

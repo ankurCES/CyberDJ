@@ -1,0 +1,43 @@
+# CyberDJ builtin skills — music theory craft (researched; versioned).
+skills:
+  - id: theory.functional_harmony
+    kind: theory
+    name: Functional harmony & progressions
+    version: 1
+    knowledge: |
+      Chords have jobs: tonic (rest — I/i), subdominant/pre-dominant (motion — IV/iv/ii/VI),
+      dominant (tension — V/v/VII). Loop-friendly progressions:
+      · anthemic/euphoric (major): I–V–vi–IV  (C G Am F), I–IV–V–vi, vi–IV–I–V
+      · emotional/melancholic (minor): i–VI–III–VII (Am F C G), i–iv–VI–v, i–VII–VI–VII (epic)
+      · dark/tense (minor): i–VI–iv–v, i–♭II (phrygian), i–♭VI–♭VII
+      · jazzy/r&b: ii–V–I with 7ths/9ths (Dm7 G7 Cmaj7), IVmaj7–iii7–ii7–I
+      · lo-fi/dorian: i–IV (Am7–D7 feel) — minor tonic with major IV.
+      Write as chord("<Am F C G>"), always .voicing() (keeps voices close — voice leading),
+      .arp() or .struct() for rhythm. Bass = chord(...).rootNotes(2). Use 7ths/9ths for
+      colour on one chord per bar; 2–4 chords per loop is plenty. Long chords = calm,
+      fast changes = busy.
+    params:
+      progressions:
+        euphoric: ["I V vi IV", "I IV V vi", "vi IV I V"]
+        melancholic: ["i VI III VII", "i iv VI v", "i VII VI VII"]
+        dark: ["i VI iv v", "i bII bVII", "i bVI bVII"]
+        jazzy: ["ii7 V7 Imaj7", "IVmaj7 iii7 ii7 I"]
+        lofi: ["i7 IV7", "ii7 V7 i7"]
+      default_chord_bars: 1
+
+  - id: theory.modes_and_mood
+    kind: theory
+    name: Scales, modes & mood mapping
+    version: 1
+    knowledge: |
+      Mode → emotion/use: ionian/major bright & happy; dorian minor-but-hopeful, funky
+      (major 6th); phrygian dark/tense/spanish (♭2); lydian dreamy/floating (♯4); mixolydian
+      bluesy/rock (♭7, major 3rd); aeolian/natural minor sad/serious; locrian unstable (rare).
+      Minor key and slower tempo → lower valence; higher tempo, brighter timbre and major
+      mode → higher arousal/valence. Walzer: degree("0 2 4").scale("C4:minor") and
+      chord("...").scale? use chord symbols directly (e.g. "Am", "Fmaj7", "G7", "Dm").
+      Sharp/flat note names: c, c#, db, d, eb, e, f, f#, g, ab, a, bb, b with octave number;
+      c4 = middle C = MIDI 60.
+    params:
+      mode_mood: {ionian: bright, dorian: hopeful_funky, phrygian: dark_tense, lydian: dreamy,
+                  mixolydian: bluesy, aeolian: sad_serious}

@@ -1,0 +1,50 @@
+# CyberDJ builtin skills — sound engineering craft (researched; versioned).
+skills:
+  - id: engineering.mix_balance_and_gain
+    kind: engineering
+    name: Mix balance & gain staging
+    version: 1
+    knowledge: |
+      Mix in layers by importance: kick loudest element (~0.8–0.9), snare 0.4–0.5 × kick,
+      hats 0.1–0.25, bass 0.2–0.3 amplitude that sits *under* the kick, chords/pads 0.03–0.08
+      (many quiet voices sum loud), lead 0.06–0.15. Leave headroom: master gain 0.8–1.0 with
+      limiter "soft" and ceiling ≈ −1 dBTP; target integrated loudness ≈ −14 LUFS (streaming)
+      for exports. One element at a time: solo each track, dB-check it, then un-solo. If the
+      mix sounds thin, add a layer — don't just turn everything up.
+    params:
+      levels: {kick: 0.85, snare: 0.4, hats: 0.18, bass: 0.22, pad: 0.05, lead: 0.1}
+      lufs_target: -14
+      ceiling_db: -1
+
+  - id: engineering.eq_and_dynamics
+    kind: engineering
+    name: EQ, ducking & transient control
+    version: 1
+    knowledge: |
+      EQ is about carving space: high-pass everything that isn't bass (pads .hpf(200–400),
+      hats .hpf(1000+)), low-pass bright things that clutter (pads .lpf(2000–5000)). Never
+      boost without cutting elsewhere. Frequency zones: sub 20–60, bass 60–250, body 250–500
+      (cut mud here), presence 2–5 kHz (clarity), air 8–16 kHz. Sidechain is dynamics: .duck(0.4)
+      on bass/pads under the kick gives the pumping of house/EDM; .duck(0.2) is subtle. Keep
+      kick and bass from fighting: they share 60–120 Hz, so duck the bass under kick and leave
+      the kick's fundamental intact. Louder ≠ better: compare at equal loudness (A/B).
+    params:
+      mud_cut_hz: [250, 500]
+      duck_amounts: {subtle: 0.2, classic: 0.4, heavy: 0.6}
+
+  - id: engineering.space_and_depth
+    kind: engineering
+    name: Reverb, delay & depth
+    version: 1
+    knowledge: |
+      Depth comes from contrast: dry, close drums; wetter, further chords/pads/vocals. Reverb
+      on the send, not on everything: .room(0.2–0.4) for pads/vocals/leads, keep kick/subbass
+      dry (reverb on bass = mud). Long rooms (.roomsize(4–6)) for ambient/cinematic; short
+      plates (.roomsize(1–2)) for pop. Delay: 1/8 or dotted-1/8 repeats for motion (echo, low
+      feedback), pan ping-pong. Use .pan(-0.3 / +0.3) to spread (hats slightly right, shaker
+      left…); keep kick, bass and lead centred. Stereo width on the master: keep low end mono.
+      Reverb and delay tails ring across the loop wrap in Walzer — use them for seamless loops.
+    params:
+      room_pads: 0.35
+      room_lead: 0.25
+      roomsize_ambient: 5

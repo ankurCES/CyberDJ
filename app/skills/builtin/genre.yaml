@@ -1,0 +1,1078 @@
+# CyberDJ builtin skills — genre/style fingerprints + arrangement banks (researched; versioned).
+# fingerprint dims: bpm (real BPM, folded 70–140), minorness 0..1, centroid 0..1 (log 200Hz–8kHz),
+# flatness 0..1, pulse 0..1, density = onsets/s ÷ 8, swing 0..1, low = share of energy < 200 Hz,
+# arc = 8 values 0..1 (energy shape across the track).
+skills:
+- id: genre.house
+  kind: genre
+  name: House
+  version: 1
+  knowledge: 'Four-on-the-floor kick (bd*4 or bd(4,16)) at 118–128 BPM, off-beat open
+    hats (hh on the
+
+    "and" of every beat), clap/snare on 2 & 4, a rolling bassline that ducks under
+    the kick
+
+    (.duck(0.4)), chord stabs or pads with .voicing() and room, 8/16-bar phrases.
+
+    Minor house (deep/tech) or major house (vocal/euphoric). Groove is straight, lightly
+    swung
+
+    at most. Use .lpf builds on a filter automation before drops. Classic progression:
+    deep
+
+    house i7–iv7–VII; vocal house I–V–vi–IV.
+
+    '
+  fingerprint:
+    bpm: 124
+    minorness: 0.7
+    centroid: 0.55
+    flatness: 0.04
+    pulse: 0.8
+    density: 0.58
+    swing: 0.03
+    low: 0.75
+    arc:
+    - 0.65
+    - 0.7
+    - 0.75
+    - 0.85
+    - 0.9
+    - 0.9
+    - 0.8
+    - 0.7
+  params:
+    bpm_band:
+    - 118
+    - 128
+    cores:
+    - bd*4
+    - ~ oh ~ oh
+    - hh*16
+    - cp(2,16,4)
+    progressions:
+    - i7 iv7 VII
+    - I V vi IV
+    swing:
+    - 0
+    - 0.1
+    palette:
+    - bd
+    - oh
+    - hh
+    - cp
+    - bass
+    - keys
+    - pad
+    - pluck
+- id: genre.techno
+  kind: genre
+  name: Techno
+  version: 1
+  knowledge: 'Hypnotic four-on-the-floor at 128–140 BPM (folded often 130–140), heavy
+    kick, rumble bass
+
+    (low-passed saw/bass with long tail), minimal melodic elements, metallic/industrial
+
+    percussion (rim, tom, shaker patterns — Euclid (5,16), (7,16)). Straight (no swing),
+
+    darker minor mode, long 16/32-bar phrases, slow evolution of one idea with filter
+
+    automation. Sparse breakdown with a single hook, then the kick returns.
+
+    '
+  fingerprint:
+    bpm: 130
+    minorness: 0.7
+    centroid: 0.5
+    flatness: 0.05
+    pulse: 0.85
+    density: 0.78
+    swing: 0.0
+    low: 0.8
+    arc:
+    - 0.7
+    - 0.8
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.75
+    - 0.85
+    - 0.9
+  params:
+    bpm_band:
+    - 126
+    - 140
+    cores:
+    - bd*4
+    - rim(5,16)
+    - hh(8,16)
+    - tom(5,16,2)
+    - bd(4,16)
+    progressions:
+    - i i iv i
+    - i bVII i
+    swing:
+    - 0
+    - 0.03
+    palette:
+    - bd
+    - pulseKick
+    - rim
+    - hh
+    - bass
+    - sawtooth
+    - pad
+- id: genre.hip_hop_boom_bap
+  kind: genre
+  name: Hip-hop / Boom-bap
+  version: 1
+  knowledge: 'Boom-bap at 85–95 BPM: swung kick/snare with snare on 2 & 4, dusty hats,
+    swung 8th/16th
+
+    feel (.swing(0.3–0.5)), sample-based or jazzy chords (7ths/9ths: ii7–V7–Imaj7),
+    warm bass
+
+    on the roots, vinyl-like texture (low-passed pads, room). Head-nod loop: 2-bar
+    drum
+
+    pattern repeated with small variation every 4 bars (.every(4, ...)). Dark minor
+    or
+
+    dorian; slow harmonic rhythm (1–2 chords per bar).
+
+    '
+  fingerprint:
+    bpm: 90
+    minorness: 0.65
+    centroid: 0.38
+    flatness: 0.09
+    pulse: 0.72
+    density: 0.4
+    swing: 0.4
+    low: 0.8
+    arc:
+    - 0.8
+    - 0.85
+    - 0.85
+    - 0.9
+    - 0.9
+    - 0.85
+    - 0.85
+    - 0.8
+  params:
+    bpm_band:
+    - 84
+    - 96
+    cores:
+    - bd ~ bd*2 ~
+    - ~ sd ~ sd
+    - hh*8
+    - hh(8,16)
+    progressions:
+    - ii7 V7 Imaj7
+    - i7 iv7
+    - i7 VI7
+    swing:
+    - 0.25
+    - 0.5
+    palette:
+    - bd
+    - sd
+    - hh
+    - bass
+    - keys
+    - grand
+    - vibraphone
+    - pad
+- id: genre.trap
+  kind: genre
+  name: Trap
+  version: 1
+  knowledge: 'Half-time feel: 140–150 BPM folded to 70–75 (or programmed 140 with
+    half-time patterns).
+
+    Deep 808 sub-bass (long sine/sub notes, pitch slides), snare/clap on beat 3 (half-time),
+
+    rapid hi-hat rolls (hh*16, hats with 32nd rolls, triplets), dark minor melodies
+    with
+
+    bells/plucks, sparse eerie pads, sharp Transients. Heavy low end (low_ratio high),
+    high
+
+    density from hats. Fast hi-hat rolls via "hh*16" and "hh(12,16)".
+
+    '
+  fingerprint:
+    bpm: 72
+    minorness: 0.8
+    centroid: 0.42
+    flatness: 0.06
+    pulse: 0.75
+    density: 0.55
+    swing: 0.0
+    low: 0.85
+    arc:
+    - 0.75
+    - 0.8
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.8
+  params:
+    bpm_band:
+    - 68
+    - 78
+    cores:
+    - bd(3,16)
+    - sd(2,16,8)
+    - hh*16
+    - hh(12,16)
+    progressions:
+    - i VI
+    - i bVI bVII
+    swing:
+    - 0
+    - 0.05
+    palette:
+    - kick808
+    - sub
+    - snare
+    - hh
+    - bell
+    - pluck
+    - pad
+- id: genre.drum_and_bass
+  kind: genre
+  name: Drum & Bass
+  version: 1
+  knowledge: '160–180 BPM (folded 80–90 to the half-time grid): breakbeat two-step
+    pattern — kick on 1
+
+    and the "and" of 3, snare on 2 & 4 fast, busy 16th hats/shakers, deep sub-bass
+    with a
+
+    moving mid-bass (reese = detuned saws, .unison/.detune), chopped breaks (amen-style
+
+    ghost snares), sparse atmospheric pads, 16/32-bar phrases. Liquid = melodic/jazzy
+    chords;
+
+    neurofunk = aggressive bass. High density, strong pulse, low-mode dark.
+
+    '
+  fingerprint:
+    bpm: 87
+    minorness: 0.65
+    centroid: 0.5
+    flatness: 0.06
+    pulse: 0.8
+    density: 0.72
+    swing: 0.0
+    low: 0.8
+    arc:
+    - 0.7
+    - 0.8
+    - 0.85
+    - 0.9
+    - 0.8
+    - 0.9
+    - 0.85
+    - 0.75
+  params:
+    bpm_band:
+    - 80
+    - 92
+    cores:
+    - bd(2,16,0) sd(2,16,8)
+    - hh*16
+    - sd(3,16,4)
+    progressions:
+    - i7 iv7
+    - i VI III VII
+    swing:
+    - 0
+    - 0.05
+    palette:
+    - bd
+    - sd
+    - hh
+    - sub
+    - sawtooth
+    - pad
+    - lead
+- id: genre.dubstep
+  kind: genre
+  name: Dubstep / bass
+  version: 1
+  knowledge: '~140 BPM half-time feel (folded ~70): kick on 1, snare/clap on 3, wobbling
+    bass (saw/square
+
+    with LFO-driven .lpf automation, .detune, heavy sub), sparse dark melody, big
+    reverb
+
+    snares, space. Drop-driven: quiet intro → build (noise rise, snare roll) → massive
+    drop
+
+    with the bass riff. Minor/phrygian.
+
+    '
+  fingerprint:
+    bpm: 70
+    minorness: 0.8
+    centroid: 0.45
+    flatness: 0.07
+    pulse: 0.75
+    density: 0.4
+    swing: 0.0
+    low: 0.85
+    arc:
+    - 0.6
+    - 0.65
+    - 0.5
+    - 0.95
+    - 0.9
+    - 0.6
+    - 0.95
+    - 0.85
+  params:
+    bpm_band:
+    - 68
+    - 76
+    cores:
+    - bd(1,16) sd(1,16,8)
+    - hh(8,16)
+    progressions:
+    - i bVI
+    - i bII
+    swing:
+    - 0
+    - 0.03
+    palette:
+    - kick
+    - snare
+    - sub
+    - sawtooth
+    - square
+    - pad
+- id: genre.pop
+  kind: genre
+  name: Pop
+  version: 1
+  knowledge: '95–115 BPM, 4/4 with a clear backbeat, catchy 4-chord loop (I–V–vi–IV
+    or vi–IV–I–V),
+
+    bright synths/piano/plucks, simple singable lead hook (2-bar motif repeated with
+    a
+
+    variation), polished bass, claps/snaps, 8-bar verse/chorus alternation. Mostly
+    major
+
+    (or relative minor). Straight groove, light swing possible. Drop = chorus with
+    all
+
+    layers + brighter filter and fuller master.
+
+    '
+  fingerprint:
+    bpm: 104
+    minorness: 0.35
+    centroid: 0.52
+    flatness: 0.04
+    pulse: 0.78
+    density: 0.42
+    swing: 0.05
+    low: 0.65
+    arc:
+    - 0.65
+    - 0.7
+    - 0.8
+    - 0.9
+    - 0.8
+    - 0.9
+    - 0.85
+    - 0.7
+  params:
+    bpm_band:
+    - 95
+    - 115
+    cores:
+    - bd(4,16)
+    - sd(2,16,4)
+    - hh*8
+    - clap(2,16,4)
+    progressions:
+    - I V vi IV
+    - vi IV I V
+    - I IV V vi
+    swing:
+    - 0
+    - 0.1
+    palette:
+    - bd
+    - clap
+    - snap
+    - hh
+    - bass
+    - keys
+    - pluck
+    - grand
+    - lead
+- id: genre.rnb
+  kind: genre
+  name: R&B / Neo-soul
+  version: 1
+  knowledge: '80–100 BPM, laid-back swung groove (swing 0.25–0.4), soft kick, snappy
+    rim/snare on 2 & 4,
+
+    lush 7th/9th chords (ii7–V7–Imaj7–vi7, Imaj7–iii7–vi7–ii7), warm sub/sine bass,
+    electric
+
+    piano/keys/pad textures, smooth sparse melody, roomy snares. Smooth dynamics,
+    gentle
+
+    builds.
+
+    '
+  fingerprint:
+    bpm: 88
+    minorness: 0.55
+    centroid: 0.4
+    flatness: 0.05
+    pulse: 0.68
+    density: 0.36
+    swing: 0.3
+    low: 0.7
+    arc:
+    - 0.7
+    - 0.75
+    - 0.8
+    - 0.85
+    - 0.85
+    - 0.8
+    - 0.85
+    - 0.7
+  params:
+    bpm_band:
+    - 80
+    - 100
+    cores:
+    - bd(2,16) sd(1,16,8)
+    - sd(2,16,4)
+    - hh*8
+    - rim(3,16)
+    progressions:
+    - ii7 V7 Imaj7
+    - Imaj7 iii7 vi7 ii7
+    swing:
+    - 0.2
+    - 0.4
+    palette:
+    - kickSoft
+    - snap
+    - rim
+    - hh
+    - sub
+    - keys
+    - pad
+    - bass
+- id: genre.lofi_hiphop
+  kind: genre
+  name: Lo-fi hip-hop
+  version: 1
+  knowledge: '70–88 BPM, dusty and warm: low-passed everything (pads .lpf(1500–3000)),
+    soft kick,
+
+    rim/snare a bit late (.nudge(rand.range(0, 0.012))), swung hats (.swing(0.35–0.5)),
+
+    jazz chords with 7ths/9ths (ii7–V7–Imaj7, i7–iv7), vinyl crackle texture (pink
+    noise
+
+    very quiet), mellow lead/motif, gentle energy (no hard drops), room on snares.
+
+    Headphone/intimate: quiet master, −16 LUFS-ish.
+
+    '
+  fingerprint:
+    bpm: 80
+    minorness: 0.6
+    centroid: 0.3
+    flatness: 0.1
+    pulse: 0.55
+    density: 0.32
+    swing: 0.4
+    low: 0.65
+    arc:
+    - 0.75
+    - 0.8
+    - 0.8
+    - 0.82
+    - 0.82
+    - 0.8
+    - 0.8
+    - 0.75
+  params:
+    bpm_band:
+    - 70
+    - 88
+    cores:
+    - bd(2,16)
+    - sd(1,16,8)
+    - hh(8,16)
+    - rim(2,16,4)
+    progressions:
+    - ii7 V7 Imaj7
+    - i7 iv7
+    - iv7 i7
+    swing:
+    - 0.3
+    - 0.5
+    palette:
+    - kickSoft
+    - rim
+    - hh
+    - bass
+    - keys
+    - grand
+    - vibraphone
+    - pad
+- id: genre.ambient
+  kind: genre
+  name: Ambient
+  version: 1
+  knowledge: 'No clear beat or pulse; 60–80 BPM feel or beatless. Long evolving pads
+    (chord(...).voicing()
+
+    .sound("pad" or "warmPad").room(0.5–0.8).roomsize(5–7)), slow harmonic movement
+    (1 chord
+
+    per 2–4 bars), sparse melodic fragments with long reverb/delay tails, gentle noise
+    beds
+
+    (pink), slow swells via filter automation; near-static dynamics with slow arches.
+
+    High room, low density, no percussive core (at most a soft pulse/rim).
+
+    '
+  fingerprint:
+    bpm: 70
+    minorness: 0.5
+    centroid: 0.35
+    flatness: 0.05
+    pulse: 0.2
+    density: 0.06
+    swing: 0.0
+    low: 0.45
+    arc:
+    - 0.6
+    - 0.65
+    - 0.7
+    - 0.75
+    - 0.75
+    - 0.7
+    - 0.65
+    - 0.6
+  params:
+    bpm_band:
+    - 60
+    - 80
+    cores:
+    - '~'
+    - rim?*4
+    - hh/4
+    progressions:
+    - I IV
+    - i VI
+    - i iv
+    swing:
+    - 0
+    - 0
+    palette:
+    - pad
+    - warmPad
+    - voxAh
+    - bell
+    - pink
+    - sine
+    - grand
+- id: genre.disco
+  kind: genre
+  name: Disco
+  version: 1
+  knowledge: '115–125 BPM four-on-the-floor, bright and busy: open hats, string stabs/pads,
+    funky
+
+    basslines (octave jumps, syncopation: "bass ~ bass bass*2"), guitar-like plucks,
+    claps on
+
+    2 & 4, tambourine/shaker 16ths, major/lydian colour chords (maj7, 9th), straight
+    or
+
+    lightly swung (0.08–0.15). Euphoric and lush: room on strings, call-and-response
+    hooks.
+
+    '
+  fingerprint:
+    bpm: 120
+    minorness: 0.3
+    centroid: 0.55
+    flatness: 0.04
+    pulse: 0.82
+    density: 0.6
+    swing: 0.1
+    low: 0.7
+    arc:
+    - 0.7
+    - 0.75
+    - 0.85
+    - 0.9
+    - 0.9
+    - 0.85
+    - 0.85
+    - 0.75
+  params:
+    bpm_band:
+    - 112
+    - 126
+    cores:
+    - bd*4
+    - oh(2,8)
+    - sh(4,16)
+    - clap(2,16,4)
+    progressions:
+    - Imaj7 vi7 ii7 V7
+    - IV V iii vi
+    swing:
+    - 0.05
+    - 0.15
+    palette:
+    - bd
+    - oh
+    - sh
+    - cp
+    - bass
+    - pluck
+    - pad
+    - brassChord
+    - voxAh
+- id: genre.funk
+  kind: genre
+  name: Funk
+  version: 1
+  knowledge: '100–115 BPM, syncopated drums (kick on 1 and the "and"s, snare 2 & 4
+    with ghost notes),
+
+    a busy slap-style bass line (syncopated 16ths, octave pops — "bass*2 ~ bass*3
+    ~"), rhythmic
+
+    stabs (pluck/keys/brass chords with short gates: .gate(0.1)), claps/rims, medium
+    swing
+
+    (0.15–0.25). Dorian/mixolydian colour (i7–IV7). The groove IS the song: dense,
+    funky
+
+    and dry-ish.
+
+    '
+  fingerprint:
+    bpm: 106
+    minorness: 0.5
+    centroid: 0.48
+    flatness: 0.05
+    pulse: 0.85
+    density: 0.68
+    swing: 0.22
+    low: 0.75
+    arc:
+    - 0.8
+    - 0.85
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.85
+    - 0.85
+    - 0.8
+  params:
+    bpm_band:
+    - 100
+    - 115
+    cores:
+    - bd(3,16)
+    - sd(2,16,4) sd?*2
+    - hh*16
+    - rim(5,16)
+    progressions:
+    - i7 IV7
+    - i9 IV9 bVII
+    swing:
+    - 0.15
+    - 0.3
+    palette:
+    - bd
+    - sd
+    - hh
+    - bass
+    - pluck
+    - brassChord
+    - clap
+- id: genre.reggae_dancehall
+  kind: genre
+  name: Reggae / Dancehall
+  version: 1
+  knowledge: '70–85 BPM reggae (or ~95–105 dancehall): the one-drop rhythm — kick
+    & snare together on
+
+    beat 3 (of 4), no kick on 1; off-beat skank chords on the "and" (keys/pluck with
+    .struct
+
+    "~ x ~ x" or at 8th off-beats), bubbly bassline, rim/percussion 16ths, warm and
+    relaxed
+
+    (swing slight). Dancehall: faster, snare rolls, sharper percussion. Minor/dorian
+    modes.
+
+    Heavy low end, long echo on snare/rim.
+
+    '
+  fingerprint:
+    bpm: 78
+    minorness: 0.6
+    centroid: 0.4
+    flatness: 0.05
+    pulse: 0.78
+    density: 0.42
+    swing: 0.15
+    low: 0.8
+    arc:
+    - 0.75
+    - 0.8
+    - 0.82
+    - 0.85
+    - 0.85
+    - 0.82
+    - 0.82
+    - 0.78
+  params:
+    bpm_band:
+    - 70
+    - 86
+    cores:
+    - bd(1,4,2) sd(1,4,2)
+    - hh*8
+    - rim(4,16)
+    - sh(8,16)
+    progressions:
+    - i VII
+    - i iv
+    swing:
+    - 0.05
+    - 0.2
+    palette:
+    - bd
+    - sd
+    - hh
+    - rim
+    - bass
+    - keys
+    - pluck
+    - shaker
+- id: genre.afrobeat
+  kind: genre
+  name: Afrobeat / Afrobeats
+  version: 1
+  knowledge: '100–120 BPM (contemporary Afrobeats ~102–112; afro-house ~118–124):
+    syncopated percussion
+
+    polyrhythms (Euclid shaker (5,16)/(7,16), rim clicks, congas/toms), kick on 1
+    and the
+
+    syncopated "and", clap/snare on 2 & 4 or beat 3, bouncy melodic bassline, bright
+    bell/
+
+    pluck melodies in call-response, major/minor-dorian (often i–VII or I–V–vi–IV
+    feel),
+
+    gentle swing, warm and danceable. Mix dense in mids with clear low end.
+
+    '
+  fingerprint:
+    bpm: 108
+    minorness: 0.45
+    centroid: 0.5
+    flatness: 0.05
+    pulse: 0.8
+    density: 0.6
+    swing: 0.15
+    low: 0.75
+    arc:
+    - 0.75
+    - 0.8
+    - 0.85
+    - 0.88
+    - 0.88
+    - 0.85
+    - 0.85
+    - 0.78
+  params:
+    bpm_band:
+    - 100
+    - 120
+    cores:
+    - bd(3,16)
+    - sh(5,16)
+    - rim(7,16)
+    - tom(3,8)
+    - clap(2,16,4)
+    progressions:
+    - i VII
+    - I V vi IV
+    - i iv VII III
+    swing:
+    - 0.08
+    - 0.2
+    palette:
+    - bd
+    - shaker
+    - rim
+    - tom
+    - clap
+    - bass
+    - pluck
+    - marimba
+    - kalimba
+- id: genre.jazz
+  kind: genre
+  name: Jazz
+  version: 1
+  knowledge: '110–130 BPM swing (swing 0.5–0.65 on 8ths), ride cymbal pattern (hi-hat/ride:
+    hh with
+
+    swing), soft kick feathering, walking or rootless bass, rich extended chords
+
+    (ii7–V7–Imaj7, turnarounds iii7–VI7–ii7–V7, 9ths/13ths), brushed snare ghost notes,
+
+    piano (grand/keys) comping with .voicing().inversion(...), vibraphone/brass leads.
+
+    Conversational phrases: call-and-response 4-bar phrases, calm dynamics.
+
+    '
+  fingerprint:
+    bpm: 120
+    minorness: 0.5
+    centroid: 0.4
+    flatness: 0.04
+    pulse: 0.5
+    density: 0.5
+    swing: 0.55
+    low: 0.55
+    arc:
+    - 0.7
+    - 0.75
+    - 0.78
+    - 0.82
+    - 0.82
+    - 0.78
+    - 0.78
+    - 0.72
+  params:
+    bpm_band:
+    - 110
+    - 130
+    cores:
+    - hh(4,16)
+    - sd?*4
+    - bd(1,8)
+    progressions:
+    - ii7 V7 Imaj7
+    - iii7 VI7 ii7 V7
+    - ii7b5 V7 i
+    swing:
+    - 0.5
+    - 0.65
+    palette:
+    - hh
+    - sd
+    - bd
+    - bass
+    - grand
+    - vibraphone
+    - brassLead
+    - brassChord
+- id: genre.cinematic
+  kind: genre
+  name: Cinematic / score
+  version: 1
+  knowledge: 'Slow-to-mid tempo (70–95 BPM feel), no rock beat: percussion = timpani/low
+    drums swells,
+
+    pulsing ostinato (short plucks/arp in 8ths/16ths with building filter), big string-like
+
+    pads (pad/warmPad/voxAh, long room), brass swells, piano motifs (grand), rising
+    tension
+
+    arcs, minor modes (aeolian, phrygian, dorian), wide dynamics from near-silence
+    to huge.
+
+    Structure on 16–32 bar blocks; the drop = full ensemble + timpani + cymbals.
+
+    '
+  fingerprint:
+    bpm: 80
+    minorness: 0.6
+    centroid: 0.35
+    flatness: 0.04
+    pulse: 0.35
+    density: 0.2
+    swing: 0.0
+    low: 0.6
+    arc:
+    - 0.5
+    - 0.55
+    - 0.65
+    - 0.8
+    - 0.9
+    - 0.85
+    - 0.7
+    - 0.55
+  params:
+    bpm_band:
+    - 70
+    - 95
+    cores:
+    - pluck*8
+    - timpani(1,8)
+    - hh(4,16)
+    progressions:
+    - i VI III VII
+    - i bVI bVII i
+    swing:
+    - 0
+    - 0
+    palette:
+    - pad
+    - warmPad
+    - grand
+    - brassChord
+    - brassLead
+    - timpani
+    - voxAh
+    - gong
+    - cymbalSwell
+- id: genre.rock
+  kind: genre
+  name: Rock / indie
+  version: 1
+  knowledge: '110–135 BPM backbeat feel: snare on 2 & 4 and a driving kick pattern
+    (bd(3,16)), 8th-note
+
+    hats/rides, power-chord like progressions (I–bVII–IV in mixolydian, i–bVI–bIII–bVII),
+
+    bass locked to the kick in 8ths, lead/guitar-like lines (pluck/lead/sawtooth with
+
+    .dist? — no distortion: use sawtooth with mild .lpf), energy from density and
+
+    dynamics rather than sub bass. 4/8-bar verse-chorus structure, straight timing.
+
+    '
+  fingerprint:
+    bpm: 120
+    minorness: 0.45
+    centroid: 0.55
+    flatness: 0.07
+    pulse: 0.82
+    density: 0.55
+    swing: 0.0
+    low: 0.6
+    arc:
+    - 0.7
+    - 0.78
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.7
+  params:
+    bpm_band:
+    - 105
+    - 135
+    cores:
+    - bd(3,16)
+    - sd(2,16,4)
+    - hh(8,16)
+    progressions:
+    - I bVII IV
+    - i bVI bIII bVII
+    - I V vi IV
+    swing:
+    - 0
+    - 0.05
+    palette:
+    - bd
+    - sd
+    - hh
+    - bass
+    - sawtooth
+    - lead
+    - pad
+    - crash
+- id: genre.synthwave
+  kind: genre
+  name: Synthwave / retrowave
+  version: 1
+  knowledge: '~95–110 BPM, gated reverb snare on 2 & 4, punchy kick, driving 8th/16th
+    bass arpeggio
+
+    (octave bass, saw), lush wide pads/strings, sawtooth lead melodies with long reverb
+    and
+
+    delay, bright analog arps (arp 16ths), minor progressions (i–VI–III–VII, i–VII–VI–VII),
+
+    neon nostalgic feel: big room, slightly brighter master. 16-bar builds and releases.
+
+    '
+  fingerprint:
+    bpm: 100
+    minorness: 0.6
+    centroid: 0.52
+    flatness: 0.05
+    pulse: 0.8
+    density: 0.5
+    swing: 0.0
+    low: 0.75
+    arc:
+    - 0.7
+    - 0.78
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.9
+    - 0.85
+    - 0.72
+  params:
+    bpm_band:
+    - 90
+    - 112
+    cores:
+    - bd(4,16)
+    - sd(2,16,4)
+    - hh(8,16)
+    - hh*16
+    progressions:
+    - i VI III VII
+    - i VII VI VII
+    swing:
+    - 0
+    - 0.05
+    palette:
+    - bd
+    - snare
+    - hh
+    - sawtooth
+    - supersaw
+    - pad
+    - lead
+    - bass
+    - pluck

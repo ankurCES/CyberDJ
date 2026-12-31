@@ -1,0 +1,66 @@
+# CyberDJ builtin skills — the craft of remixing (researched; versioned).
+skills:
+  - id: remix.chop_and_rearrange
+    kind: remix
+    name: Chop & rearrange the source
+    version: 1
+    knowledge: |
+      Slice the source on phrase boundaries (1, 2 or 4 bars from the downbeat grid) or on strong
+      onsets. Choose slices that are harmonically stable (one chord in the slice). Re-order them
+      into a new arc: keep the recognisable hook slice, loop it, add contrast with a different
+      slice, drop one out for a break. Every slice is a sample staged in the engine: call it
+      with sound("<slice_id>") (plus .gain to balance it) or as pitched material with
+      note(...).sound("<slice_id>") only if it is a single pitched note. Re-trigger with
+      .every(...) to stutter, .rev() to play reversed slices, .fast(2)/.slow(2) carefully (it
+      changes timing, not pitch). Never time-stretch: re-arrange instead.
+    params:
+      slice_quantise_bars: [1, 2, 4]
+      max_slices_used: 6
+
+  - id: remix.layering_under_source
+    kind: remix
+    name: Layer new music under a source
+    version: 1
+    knowledge: |
+      Keep the source playing as the main sample track (a staged slice, gain ≈ 0.5–0.7) and add
+      complementary layers in its key and tempo: drums that lock to the kick grid, a bass on
+      the chord roots (chord(...).rootNotes(2).duck(0.4) so it pumps under the kick), pads
+      (chord(...).voicing().sound("pad").gain(0.03).room(0.3)), and maybe a counter-melody.
+      Do not double the source's own melody; leave it room. Use .duck() on everything that
+      competes with the kick. Match tempo exactly to the source's folded BPM; if the source
+      key is known, write chords in that key or a Camelot-compatible neighbour.
+    params:
+      source_gain: 0.6
+      companion_layers: ["drums", "bass", "pad"]
+
+  - id: remix.reharmonise_and_mood_shift
+    kind: remix
+    name: Re-harmonise & shift the mood
+    version: 1
+    knowledge: |
+      Mood-shifting moves that keep material recognisable: (1) change mode — same tonic, swap
+      major ↔ minor (shift 3rd/6th/7th); (2) pivot to a Camelot neighbour (±1 on the wheel or
+      relative minor/major) at an 8/16-bar boundary; (3) change the groove profile — swap the
+      drum core and swing; (4) change the tempo band (e.g. half-time feel = same notes at half
+      speed). Rebuild the harmonic bed as chord(...).voicing() around the source key; transpose
+      melodic material only by ±1–2 semitones or stay diatonic. State the target mood as
+      valence/arousal and pick bpm band, mode and brightness from the mood table.
+    params:
+      allowed_key_moves: ["same", "relative", "+1", "-1", "+2"]
+      max_transpose: 2
+
+  - id: remix.filter_journey_and_edits
+    kind: remix
+    name: Filter journeys, edits & transitions
+    version: 1
+    knowledge: |
+      Builds and breakdowns are loudness *and* brightness moves: automate .lpf("400 8000") or
+      .hpf(...) with curve() over bars; drop the kick for 1–2 bars before the drop (snare roll:
+      sd*8 with rising gain). Classic DJ transitions: bass swap (cut low on the incoming track
+      while the outgoing keeps its kick, then swap), EQ swap (fade highs first), filter sweep
+      (hpf up on the outgoing during the last 8 bars). For edits: cut sections so the track
+      hits a target length while keeping phrase multiples. Use .during() windows to script
+      which track is audible in which bar range.
+    params:
+      lpf_build: [300, 9000]
+      transition_bars: 8
