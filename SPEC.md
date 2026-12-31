@@ -35,13 +35,16 @@ code you can read, edit and re-render.
 | G6 | Remix path that can *sample the analysed source*: slices of the real recording staged into the engine, re-arranged by the LLM |
 | G7 | Harness modes: **mood** (valence/arousal → musical parameters), **liking** (profile of +/− tracks biases generation), **remix**, **random** |
 | G8 | The agent loop is closed: generate → compile (repair with Walzer's line-numbered errors) → render → *listen back* (re-analyze its own output) → refine |
+| G9 | A built-in **skills library** — researched music creation, remix, DJ and sound-engineering craft — injected into every generation brief (§8) |
+| G10 | **Self-evolving**: the first analysis of any unseen style learns a new skill (novelty gate → provisional → reinforced → stable), and future briefs use it (§8.3) |
 
 ### 1.3 Non-goals (v1)
 
 - No live microphone input, no MIDI input (Walzer doesn't do MIDI yet).
-- No time-stretching/pitch-shifting of arbitrary audio (Walzer has none; remixes *re-compose* instead — see §8.4).
-- No cloud music generation as a core path (ElevenLabs key is an optional extra, §9.5).
+- No time-stretching/pitch-shifting of arbitrary audio (Walzer has none; remixes *re-compose* instead — see §94).
+- No cloud music generation as a core path (ElevenLabs key is an optional extra, §105).
 - No distribution of downloaded YouTube content; ingest is local, personal, user-initiated.
+- No cloud/central skill sharing in v1 — learned skills stay in the local user store.
 
 ---
 
@@ -99,6 +102,7 @@ CyberDJ/
 │   ├── ingest/          # yt-dlp wrapper, decoder, file import
 │   ├── analysis/        # feature extractors, segmentation, TrackAnalysis schema
 │   ├── musicbrain/      # Camelot, Euclid banks, groove profiles, remix grammar
+│   ├── skills/          # builtin/ (researched md+yaml) · registry · learner · store
 │   ├── llm/             # provider clients, prompt builder, repair/listen loops
 │   ├── playback/        # ctypes engine wrapper, render thread, QAudioSink, transport
 │   ├── ui/              # deck, lanes, mixer, spectrum, chat dock
@@ -111,7 +115,7 @@ CyberDJ/
 
 ## 3. Research Digest — the science this app stands on
 
-This section is the distilled research base; every claim below is *used* somewhere in §5–§9.
+This section is the distilled research base; every claim below is *used* somewhere in §5–§10.
 
 ### 3.1 Music theory fundamentals
 
@@ -237,9 +241,9 @@ vendored notes**; see AGENTS.md).
 | Function | Our use |
 |---|---|
 | `music_new` / `music_destroy` | one engine handle per deck |
-| `music_sample(id, sr, L, R, frames)` | **stage remix source audio** (slices of the analysed track) — this is the remix spine (§8.4) |
+| `music_sample(id, sr, L, R, frames)` | **stage remix source audio** (slices of the analysed track) — this is the remix spine (§94) |
 | `music_load(json, sr)` | load compiled Score v2 (samples must be staged or inline) |
-| `music_render(frames≤4096)` | pull interleaved stereo f32 — the audio thread of the app (§8) |
+| `music_render(frames≤4096)` | pull interleaved stereo f32 — the audio thread of the app (§9) |
 | `music_intensity(v)` | bring intensity-grouped tracks in/out (arrangement automation, harness "energy" dial) |
 | `music_track_trim(idx, v)` | **per-track fader**, live (glides ~20 ms) — the UI mixer |
 | `music_load_live(src, json, sr)` | swap the song while playing, sharing samples (live edit!) |
@@ -270,7 +274,7 @@ node compile.js song.music.js --out score.json
 
 ### 4.3 Sample staging (the remix path)
 
-Analysis slices the source into WAV segments (§8.4). Each segment:
+Analysis slices the source into WAV segments (§94). Each segment:
 1. decoded to float32 stereo at the engine rate (48 kHz),
 2. staged via `music_sample(id, ...)` **before** `music_load`,
 3. referenced by the LLM's song code through Walzer's sample-asset mechanism (`samples()` sources),
@@ -320,7 +324,7 @@ Pipeline stages (all swappable behind interfaces, testable offline):
 3. chroma-CQT → KS key → Camelot code
 4. RMS/flux curves → Foote novelty → segmentation → section labels
 5. timbre stats + mood heuristic (valence from major/mode+chroma colour+centroid; arousal from tempo+energy+pulse clarity)
-6. slice manifest for remix staging (§8.4)
+6. slice manifest for remix staging (§94)
 
 Performance target: ≤ 60 s for a 4-minute track on M-series/AVX2 laptop, single pass.
 
@@ -359,13 +363,92 @@ request into the *constrained brief* the LLM must obey.
 Each §3.4 operation becomes a structured brief: which source slices exist, allowed
 operations, energy targets per section (from §6 section map), harmonic constraints (§7.1),
 and the arrangement skeleton (bars, intensity groupings). The brief is JSON; the LLM's job
-is *only* to turn brief → Walzer JS.
+is *only* to turn brief → Walzer JS. The brief also draws on the skills registry: top-k
+matching skills' knowledge and params are embedded (§8.3 step 6).
 
 ---
 
-## 8. Playback Engine & UI
+## 8. Skills System — the self-evolving skill library
 
-### 8.1 Audio threading (the tricky part, get it right)
+CyberDJ carries an explicit, inspectable **skill library**: researched skills for music
+creation, remixing and sound engineering, plus **learned skills** that the harness writes
+itself whenever it meets a style it has not seen before. A skill is data + prose: a
+numeric **fingerprint** used by code and a **knowledge** text used by the LLM prompt.
+
+### 8.1 Skill anatomy
+
+One file per skill (builtin: `app/skills/builtin/`; learned: `<appdata>/skills/learned/<id>.yaml`):
+
+| Field | Used by | Meaning |
+|---|---|---|
+| `id, name, kind` | registry | kind ∈ {theory, creation, remix, engineering, dj, genre, learned_style} |
+| `knowledge` | LLM prompt | short, concrete craft text (rules, recipes, pitfalls) |
+| `fingerprint` | matcher / learner | per-dimension centroid + tolerance (builtin genres: researched values; learned: observed stats) |
+| `params` | brief compiler | bpm band, mode bias, euclid cores, swing range, progression tags, timbre palette, energy-arc archetype |
+| `evidence` | audit / UI | source hashes, observation count, timestamps, confidence 0–1, status `provisional → reinforced → stable` |
+
+### 8.2 Builtin skills (researched, versioned, shipped with the app)
+
+- **creation** — melody & hook writing, tension/release, 8/16-bar arrangement archetypes,
+  functional progressions per mood, swing/groove application, seed discipline.
+- **remix** — chop-and-rearrange, layering under a source, re-harmonisation, filter
+  journeys, sidechain ducking, edit/length surgery, key/tempo strategies, mashup rules.
+- **engineering** — gain staging, EQ (carve, don't boost), compression & transients,
+  reverb/delay as depth not mud, mono bass, LUFS targets (−14 streaming, −1 dBTP), reference A/B.
+- **dj** — beatmatch logic, phrase-aligned transitions, harmonic mixing (Camelot), energy
+  curve management, cueing and drops.
+- **genre/style** (fingerprint + bank each): house, techno, hip-hop/boom-bap, trap,
+  drum & bass, dubstep, pop, R&B, lo-fi, ambient, disco, funk, reggae/dancehall, afrobeat,
+  jazz, cinematic, rock, synthwave — bpm band, Euclidean rhythm cores, mode/key bias,
+  timbre centroid/flatness/pulse-clarity ranges, energy-arc archetype.
+
+### 8.3 The self-evolving learner (novelty detection on first analysis)
+
+Runs as the **last step of every first analysis** (pipeline §6):
+
+1. **Fingerprint** the track: `[folded_bpm, mode_index, chroma(12), pulse_clarity,
+   centroid, flatness, onset_density, swing_estimate, energy_arc(8), structure_stats] → vector`.
+2. **Match** against the whole registry (builtin genre fingerprints ∪ learned skills):
+   distance = weighted, normalised per-dimension distance using each skill's tolerances.
+3. **Novelty gate**: nearest distance > `τ_novel` ⇒ the harness has not seen this style ⇒
+   **learn**: synthesise a candidate `learned_style` skill (status `provisional`,
+   auto-name like "learned 2026-12-31 · 124 BPM · Am · 4-floor"), store the stats,
+   auto-write craft notes, link the nearest builtin as **parent**. Validate it (beat/key
+   confidence thresholds, min duration, not a duplicate) → persist to the learned store
+   → emit event (`skill.learned`): UI toast + chat log.
+4. **Reinforce**: if nearest ≤ `τ_match` against a **learned** skill → running-mean update
+   of its fingerprint, `observations += 1`, confidence up; ≥ 5 observations → `stable`.
+   Match against a *builtin* skill → no new skill (the style is known).
+5. **Merge/refine**: two learned skills whose centroids converge (< `τ_merge`) merge;
+   co-selection with a builtin parent is recorded as a weight. The library *evolves*.
+6. **Use**: the brief builder injects top-k matching skills (learned first when relevant)
+   into the LLM prompt and lets their `params` override genre-bank defaults; the LLM is
+   told which skills were applied — so future work in that style carries what was learned
+   at first encounter.
+
+Boundaries: learning is **local only** (user data dir), inspectable/editable, freezeable
+(`skills.frozen`) or resettable; a learned skill is data + prompt text and can never
+execute code — numeric/whitelisted fields only.
+
+### 8.4 Lifecycle in the loop
+
+```
+analysis ─▶ fingerprint ─▶ match registry ─┬─ known (builtin)          → use builtin
+        (first time per hash)              ├─ close to learned skill  → reinforce + use
+                                           └─ novel                    → learn → use
+brief ← registry (builtin ∪ learned) ← skills (knowledge + params)
+LLM song → compile → render → listen-back → verdict → optional skill quality signal
+```
+
+### 8.5 UI
+
+A **Skills** tab: builtin + learned skills, status chip, observation count, nearest parent,
+and a "what was learned" card after each novel first analysis
+
+---
+## 9. Playback Engine & UI
+
+### 9.1 Audio threading (the tricky part, get it right)
 
 - **Render thread** (Python `threading`, prio-raised): owns the engine handle; loop:
   `music_render(min(4096, needed))` → memcpy into a lock-free-ish ring buffer (≥ 500 ms),
@@ -378,7 +461,7 @@ is *only* to turn brief → Walzer JS.
   a handle to be serialised, never locked inside a callback. We honour that literally.
 - **Offline render**: same engine, same code path, `music_finish_after` → WAV export.
 
-### 8.2 UI (PySide6, Widgets + QPainter; QML not needed)
+### 9.2 UI (PySide6, Widgets + QPainter; QML not needed)
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
@@ -404,7 +487,7 @@ is *only* to turn brief → Walzer JS.
   and listen-back verdict is logged as a visible, copyable step.
 - Keyboard: Space play/pause, L loop, ←/→ 4-bar jump (quantised via `music_jump`).
 
-### 8.3 Harness modes
+### 9.3 Harness modes
 
 | Mode | Brief source |
 |---|---|
@@ -413,7 +496,7 @@ is *only* to turn brief → Walzer JS.
 | **remix** | source analysis + §7.5 grammar brief |
 | **random** | smooth prior sampling over the bank (seeded) |
 
-### 8.4 Remix slicing (concretely)
+### 9.4 Remix slicing (concretely)
 
 1. choose slice points: downbeat grid ∩ strong onsets; slice = 1/2/4 bars (LLM picks from manifest).
 2. slice WAVs: `slices/slice_017.wav` (48 kHz f32), manifest: `{id, t0, t1, bars, rms_db, centroid, chroma_peak}`.
@@ -423,9 +506,9 @@ is *only* to turn brief → Walzer JS.
 
 ---
 
-## 9. LLM Layer
+## 10. LLM Layer
 
-### 9.1 Providers (from `.env`, never committed)
+### 10.1 Providers (from `.env`, never committed)
 
 | Vars | Meaning |
 |---|---|
@@ -437,7 +520,7 @@ if it ends `/v1` + `OPENAI_COMPAT=1` use chat-completions. One interface, two tr
 All calls: timeout 120 s, 2 retries, streaming **off** (we need whole files), temperature
 0.7 creation / 0.2 repair passes.
 
-### 9.2 Prompt contract
+### 10.2 Prompt contract
 
 **System** (condensed, version-locked): "You are a DJ/producer writing Walzer songs.
 Here is the Walzer API digest for version X (verbatim, from vendored notes). Rules:
@@ -451,7 +534,7 @@ profile/mode constraints.
 **Output format**: fenced ```js song + one ```json sidecar `{title, bpm, key, mode,
 tracks[], uses_samples[], rationale}` (validated; a missing/invalid sidecar = one retry).
 
-### 9.3 The loops (bounded, logged)
+### 10.3 The loops (bounded, logged)
 
 1. **Compile loop** (≤ 3): compile → on error append `{line, message}` → retry.
 2. **Listen loop** (≤ 2): offline render 2 loops → run analyser → compare vs brief
@@ -460,33 +543,36 @@ tracks[], uses_samples[], rationale}` (validated; a missing/invalid sidecar = on
 3. **Accept gate**: validator (asset ids, sidecar consistency, silence detection on render)
    → success/fail banner in chat dock; failures keep the best-scoring attempt.
 
-### 9.4 Guardrails
+### 10.4 Guardrails
 - Prompt-injection surface is small (analysis JSON is machine-made); still: brief fields
   are whitelisted, song code runs only in the compile sandbox (§4.2), never in-app.
 - Token budget: analysis JSON trimmed (drop raw arrays > 1k points, send decimations).
 - Cost meter in the chat dock (tokens per request, running total).
 
-### 9.5 Optional ElevenLabs extra
+### 10.5 Optional ElevenLabs extra
 Behind `ENABLE_ELEVENLABS=1`: text-to-speech "MC" mode and (when available) cloud music
 generation as an *additional source track* staged like a slice. Default off; never required.
 
 ---
 
-## 10. Data model & storage
+## 11. Data model & storage
 
 SQLite (`~/Library/Application Support/CyberDJ` / `~/.local/share/CyberDJ`):
 
 - `projects(id, name, created, source_ref, analysis_json, score_json, song_js, brief_json)`
 - `tracks_cache(source_hash → analysis)` — never re-analyse the same audio
 - `profile(event: track_hash, features_json, rating ∈ {−1,0,1}, ts)`
-- `settings(key, value)` — engine sample rate, UI state, LLM params
+- `settings(key, value)` — engine sample rate, UI state, LLM params, `skills.frozen`
+- Skills: builtin skills ship in-repo (`app/skills/builtin/`); **learned skills** live in
+  `<appdata>/skills/learned/*.yaml` (one file per skill, §8.1) plus a `skill_events`
+  audit log (`learned/reinforced/merged`, source hash, timestamp)
 
 Generated artifacts live per-project in the app-data dir; `.env` stays in the workspace
 (never in app data, never committed).
 
 ---
 
-## 11. Roadmap (each phase ships something usable)
+## 12. Roadmap (each phase ships something usable)
 
 | Phase | Deliverable | Acceptance |
 |---|---|---|
@@ -495,12 +581,13 @@ Generated artifacts live per-project in the app-data dir; `.env` stays in the wo
 | **M2** playback shell | PySide6 window, ring-buffer playback, waveform of a WAV, transport | 5 min glitch-free playback of a demo score |
 | **M3** analysis | full pipeline + TrackAnalysis + caches; local-file UI | analysis JSON for 3 diverse tracks, beat/key spot-checked |
 | **M4** LLM creation | provider client, prompts, loops, chat dock | "make a 100 BPM dorian groove" produces compiling, verified song from scratch |
-| **M5** YouTube + remix | ingest, slicing, sample staging, lanes/mixer | remix a real YouTube track with ≥1 staged slice audible |
-| **M6** harness polish | mood pad, likes profile, random mode, export | all four modes produce valid songs; profile influences output |
+| **M5** skills | builtin skills library (theory/creation/remix/engineering/dj/genre) + **self-evolving learner** (§8) | novel synthetic style → learned skill file created; repeat → reinforced; known → nothing |
+| **M6** YouTube + remix | ingest, slicing, sample staging, lanes/mixer | remix a real YouTube track with ≥1 staged slice audible |
+| **M7** harness polish | mood pad, likes profile, random mode, export | all four modes produce valid songs; profile influences output |
 
 ---
 
-## 12. Risks & mitigations
+## 13. Risks & mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
@@ -512,21 +599,23 @@ Generated artifacts live per-project in the app-data dir; `.env` stays in the wo
 | LLM writes invalid/ugly music | weak product | bounded repair loops + listen-back gate + brief constraints (LLM never free-styles structure) |
 | Big ML stems (demucs) too heavy | slow remixes | optional download, band-limited slicing fallback |
 | Secret leakage | security | `.env` git-ignored, no keys in logs, redaction in chat dock |
+| Bad learning (noise becomes a "skill") | polluted library | validation gates, provisional status, promote at ≥5 observations, merge rule, user reset/freeze (§8.3) |
 
 ---
 
-## 13. Testing strategy
+## 14. Testing strategy
 
 - **Unit**: MusicBrain (Camelot math, BPM fold, Euclid bank), analyser on synthetic WAVs
   (generated with known BPM/key — the tests *synthesise ground truth*), brief compilers.
 - **Golden audio**: canary scores → WAV hashes (windowed) per platform; catches engine/ABI drift.
 - **Loop tests**: fake LLM (scripted outputs incl. broken ones) drives compile/listen loops.
 - **UI**: Qt test runner for transport/mixer wiring; visual smoke (offscreen platform) in CI.
+- **Skills**: synthetic novel-style WAV triggers `learned` skill; a second similar track reinforces it; known/dup tracks create nothing; merge rule; learned skill changes the brief; freeze/reset.
 - **End-to-end** (nightly, local file): import → analyse → scripted-LLM remix → render → analyse output vs brief.
 
 ---
 
-## 14. Licensing
+## 15. Licensing
 
 - Walzer: MIT ✓. Our code: MIT. PySide6: LGPL-3 — keep it a *dynamically linked, pip-installed*
   dependency (no static linking, no copy-paste of its source) ✓. yt-dlp: Unlicense ✓.

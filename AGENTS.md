@@ -18,9 +18,17 @@ This file tells you how to work *inside* it without breaking things.
 4. **Downloaded music never leaves the machine.** No uploading, no committing audio,
    no rehosting; ingests are user-initiated, personal-use (YouTube ToS). Don't add
    features that violate that.
-5. **All engine access is serialised.** The Walzer C ABI requires every call on a handle
+5. **Skills are data, never code.** Builtin skills (`app/skills/builtin/`) are researched
+   knowledge + fingerprints and are edited deliberately (with tests). Learned skills are
+   produced by the self-evolving learner (§8.3 SPEC) in the **user data store**
+   (`<appdata>/skills/learned/`), never in the repo; a learned skill is YAML data + prompt
+   text — no executable content, numeric/whitelisted fields only. Learning is local-only,
+   freezeable (`skills.frozen`), resettable; never upload or sync it. "First analysis of a
+   new track" must run the learner (novelty gate → learn/reinforce/merge) before any
+   generation brief is built.
+6. **All engine access is serialised.** The Walzer C ABI requires every call on a handle
    to be serialised; never touch the engine handle off the render thread; never lock in
-   the audio path. See SPEC §8.1 before touching `app/playback/`.
+   the audio path. See SPEC §9.1 before touching `app/playback/`.
 
 ## Setup (macOS / Linux)
 
@@ -45,14 +53,15 @@ cp .env.example .env             # then fill keys (MiniMax primary)
 |---|---|---|
 | `app/analysis/` | DSP feature extractors | numpy/librosa only; every extractor pure (WAV in → dict out); synthetic ground-truth tests |
 | `app/musicbrain/` | theory engine (Camelot, Euclid, mood, remix briefs) | no I/O, no LLM, no numpy-heavy code; pure + exhaustive unit tests |
-| `app/llm/` | provider clients, prompt builder, loops | no Qt imports; fake-LLM testable; bounded loops (SPEC §9.3) |
+| `app/skills/` | builtin skills (creation, remix, engineering, dj, genre), registry, matcher, **self-evolving learner**, store | builtin = versioned researched data (md+yaml); learner = deterministic, unit-tested on synthetic styles; learned store = user data dir, never in repo |
+| `app/llm/` | provider clients, prompt builder, loops | no Qt imports; fake-LLM testable; bounded loops (SPEC §10.3) |
 | `app/playback/` | ctypes engine wrapper, render thread, QAudioSink | the only place ctypes appears; GIL-releasing calls; ring buffer ≥ 500 ms |
 | `app/ui/` | PySide6 widgets | no DSP, no LLM, no engine calls — everything through services |
 | `app/ingest/` | yt-dlp + ffmpeg wrappers | subprocess with timeouts; never shells out with user text unescaped |
 | `engine-bridge/` | Node sidecar compiling song JS → Score v2 | depends only on `walzerjs` + typescript; 10 s timeout; errors as `{line, message}` |
 | `native/` | build script + ctypes binding | binding must mirror `music_engine.h` 1:1 (checked by a test) |
 | `docs/walzer-notes.md` | pinned Walzer API digest | regenerate on version bumps only |
-| `tests/` | pytest | see SPEC §13 |
+| `tests/` | pytest | see SPEC §14 |
 
 ## Conventions
 
@@ -62,6 +71,26 @@ cp .env.example .env             # then fill keys (MiniMax primary)
 - Any change to the analysis JSON must bump `schema: cyberdj.analysis/N` and update
   `docs/` + prompt builder in the same commit.
 - Don't pin versions by hand in code — all pins live in `pyproject.toml` / `package.json`.
+- Skill changes: bump the affected builtin skill's `version`; the learner's thresholds
+  (`τ_novel`, `τ_match`, `τ_merge`) live in one config module with defaults from SPEC §8.3 —
+  never scatter magic numbers.
+- Prompt changes must not drop the "skills applied" block (§10.2 SPEC).
+
+## Skills workflow (what the harness itself does — and what you must not break)
+
+Every **first analysis** of a content hash runs, in order: fingerprint → registry match →
+novelty gate → learn / reinforce / merge → persist → emit `skill.learned|reinforced|merged`.
+- Never let a learned skill leak into the repo or into app data of another machine.
+- Never bypass validation (beat/key confidence, min duration, duplicate check).
+- The brief builder must inject top-k matching skills' knowledge + params; if you add a
+  generation path, it goes through the same brief builder.
+- Test invariants: novel → learned; similar → reinforced (no new); builtin match → nothing;
+  frozen → no writes.
+
+## What every task ends with (verification, SPEC §14)
+Run `make check` (or: `pytest -q`, `ruff check`, `mypy app/musicbrain app/analysis app/skills`,
+`cd engine-bridge && npm test`) before committing. A change that cannot be verified headless
+gets a test first.
 
 ## Agent recipes
 
@@ -83,5 +112,6 @@ If your change touches analysis, run the synthetic ground-truth suite first
 
 ## Current phase
 
-M0 (repo + docs). Do not build ahead of the roadmap in SPEC §11 without an issue that
-amends the spec first.
+M1–M5 (engine bridge → playback shell → analysis → LLM creation → skills). M0 docs are
+merged. Do not build ahead of the roadmap in SPEC §12 without an issue that amends the
+spec first.

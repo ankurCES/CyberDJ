@@ -29,6 +29,11 @@ of the Walzer editor.
   analyser, phrase-quantised transport.
 - ✍️ **Music you can read** — every result is a Walzer song module you can edit and
   re-render; the LLM's compile errors and "listen-back" self-checks are fully logged.
+- 📚 **Skills library** — researched music-creation, remixing, DJ and sound-engineering
+  skills (plus ~18 genre fingerprints) are built in and injected into every brief.
+- 🧬 **Self-evolving** — the first analysis of a style it has never seen **learns a new
+  skill** (novelty gate → provisional → reinforced → stable) and future briefs use it;
+  learned skills live locally and are inspectable.
 
 ## Architecture in one line
 
