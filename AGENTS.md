@@ -57,6 +57,7 @@ cp .env.example .env             # then fill keys (MiniMax primary)
 | `app/llm/` | provider clients, prompt builder, loops | no Qt imports; fake-LLM testable; bounded loops (SPEC §10.3) |
 | `app/playback/` | ctypes engine wrapper, render thread, QAudioSink | the only place ctypes appears; GIL-releasing calls; ring buffer ≥ 500 ms |
 | `app/ui/` | PySide6 widgets + `web_window.py` (WebEngine host + QWebChannel bridge) | no DSP, no LLM, no engine calls — everything through services; `classic_window.py` = fallback UI; `main_window.py` = chooser |
+| `app/library.py` | song library (YouTube/local → named entries) + analysis cache | entries under `<data>/library/<id>/` (meta.json + audio.wav); `add(move=True)` ONLY for files we own (ingest dir) — otherwise copy; analysis cached per content hash in `<data>/analysis/` |
 | `ui-web/` | **three.js 3D frontend** (scene, HUD, bridge glue) | no bundler/build step: plain ES modules + committed `vendor/three` + `vendor/qwebchannel.js`; never load from a CDN; must run in demo mode (no Qt) via `tools/web_shot.py`; HUD must stay usable if WebGL init fails |
 | `app/ingest/` | yt-dlp + ffmpeg wrappers | subprocess with timeouts; never shells out with user text unescaped |
 | `engine-bridge/` | Node sidecar compiling song JS → Score v2 | depends only on `walzerjs` + typescript; 10 s timeout; errors as `{line, message}` |
@@ -113,10 +114,12 @@ If your change touches analysis, run the synthetic ground-truth suite first
 
 ## Current phase
 
-M0–M7 are implemented and verified on macOS: engine bridge, playback service, analysis, LLM
-agent loops (with `check_slices`), skills library + self-evolving learner, Qt UI, YouTube
-ingest (live), remix with staged slices (live), mood pad, likes profile, random mode, export.
-38 tests green. Natural next steps: optional Demucs stems, temporal remix of longer tracks,
+M0–M8 implemented and verified on macOS: engine bridge, playback, analysis, LLM agent loops
+(with `check_slices`), skills library + self-evolving learner (35 builtin skills), three.js UI,
+YouTube ingest with named **library** entries + analysis cache, **MIX mode** (multi-song overlay:
+`prepare_mix_sources` → per-source bed/alt segments, `.speed()` beatmatching, phrase transitions,
+duration→bars), mood pad, likes profile, random mode, export. Live-verified with MiniMax-M3
+(create, remix, mix). 44 tests green. Next: stems (Demucs), per-track gain/eq automation polish,
 packaging (py2app/PyInstaller).
 
 ### Verified commands (from the implementation session)

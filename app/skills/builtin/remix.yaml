@@ -64,3 +64,18 @@ skills:
     params:
       lpf_build: [300, 9000]
       transition_bars: 8
+  - id: remix.overlay_beats
+    kind: remix
+    name: Drum beds & overlays under a source
+    version: 1
+    knowledge: |
+      Putting your own beat UNDER a source segment (the overlay): the segment stays the focus —
+      gain 0.55–0.70, and if it is dense, carve it with .lpf(6000–9000) or .hpf(150–300) only
+      where YOUR low end lives. Build a bed that locks to the segment's grid: kick pattern from
+      the segment's genre (Euclid cores), swung or straight to match; duck bass/pads under the
+      kick (.duck 0.3–0.5). Keep the kick louder than the segment's own low end; if the segment
+      already has a strong kick, play a LIGHTER bed (hats, shaker, rim, ghost percussion) and
+      let the source's kick drive. Add at most one counter-element (arp, voxAh, pluck) at
+      gain ≤ 0.08 that answers the source's hook. The overlay must answer, not fight: leave
+      gaps where the source's own hook lands (.during gaps, .mask, .struct windows).
+    params: {source_gain: 0.6, bed_gain: 0.75, counter_gain: 0.07, duck: 0.4}

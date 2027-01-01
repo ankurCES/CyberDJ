@@ -46,3 +46,31 @@ skills:
       groups as the fader.
     params:
       high_energy_tracks_before_breather: 3
+  - id: dj.multi_track_mix
+    kind: dj
+    name: Multi-track DJ mix (overlaying songs)
+    version: 1
+    knowledge: |
+      A DJ mix is ONE continuous arrangement built from several staged source segments, not
+      separate songs glued together. Rules:
+      · Set the mix BPM = the primary (first) track's BPM unless the brief says otherwise.
+        Beatmatch every staged segment with .speed(mixBPM / sourceBPM) — a vinyl-style pitch
+        ride: ±4% is invisible, up to ±8% still works; beyond that treat the segment as a
+        texture/layer, not a beat-critical layer (or use a short .begin()/.end() slice).
+      · Sequence segments in 8/16-bar phrases with .during() windows; NEVER cut mid-phrase.
+      · Alternate classic transitions at the phrase boundary (don't repeat one type):
+        bass swap — outgoing keeps kick+bass one extra bar while the incoming melody enters,
+        then swap on the downbeat; EQ swap — close the outgoing's highs (.lpf down) while the
+        incoming opens (its .hpf comes down); filter sweep — a rising .hpf or falling .lpf into
+        the swap bar; reverb/delay wash — raise .room/.delay on the outgoing for 1–2 bars, cut
+        it and let the tail ring over the incoming track.
+      · Keep ONE drum bed driving the whole mix (yours): four-on-the-floor or the mix's groove,
+        ducked (.duck) under whichever segment is the focus; when a segment carries its own
+        strong drums, thin the bed to hats/percussion only for those bars.
+      · Energy arc across the whole mix: intro → build → peak → breather → peak → outro; use
+        gain automation per bar (`.gain("<0 0.2 0.6 0.7>")`) for fades, never silence.
+      · Key: consecutive segments prefer the same Camelot code, the relative, or ±1; a clashing
+        segment may only appear as a texture under a compatible one, or pitched by ≤2 semitones.
+      · Honour the brief's target duration: fill it exactly with phrases; the loop must end
+        where it began (the outro leads back to the intro).
+    params: {phrase_bars: 8, transition_bars: 8, max_speed_change_pct: 8, target_bed_gain: 0.75, source_gain: 0.62}

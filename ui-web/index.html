@@ -24,11 +24,13 @@
       <button class="pill" data-mode="mood">Mood</button>
       <button class="pill" data-mode="remix">Remix</button>
       <button class="pill" data-mode="enhance">Enhance</button>
+      <button class="pill" data-mode="mix">Mix</button>
       <button class="pill" data-mode="random">Random</button>
       <button class="pill" data-mode="likes">Likes</button>
     </div>
     <div class="field"><label>BPM</label><input id="bpm" type="number" min="0" max="200" placeholder="auto" /></div>
     <div class="field"><label>Bars</label><input id="bars" type="number" min="0" max="64" placeholder="auto" /></div>
+    <div class="field"><label>Sec</label><input id="dur" type="number" min="10" max="600" placeholder="60" /></div>
     <div class="status" id="status"><span class="dot"></span><span id="status-text">CONNECTING</span></div>
   </header>
 
@@ -44,6 +46,12 @@
         <button class="btn" id="btn-dislike">👎 Dislike</button>
         <span class="taste" id="taste">taste: —</span>
       </div>
+    </section>
+
+    <section class="panel card" id="lib-card">
+      <div class="h"><span class="h-t">Library</span><button class="btn" id="btn-lib-clear" style="padding:3px 9px;font-size:10px">CLEAR SEL</button></div>
+      <div class="lib-list" id="lib-list"></div>
+      <div class="hint" id="lib-hint">Fetch a link or open a file — songs land here. Tick several → MIX.</div>
     </section>
 
     <section class="panel card" id="mood-card">

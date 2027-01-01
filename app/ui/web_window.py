@@ -21,9 +21,10 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QFileDialog, QMainWindow
 
 from app.analysis.engine import analyze_file
-from app.analysis.slicing import make_slices
+from app.analysis.slicing import make_slices, prepare_mix_sources
 from app.config import llm_settings, redact
 from app.ingest.youtube import fetch_youtube, import_local
+from app.library import Library, analyze_cached
 from app.llm.agent import SongAgent
 from app.paths import data_dir
 from app.playback.render import render_compiled
@@ -70,6 +71,8 @@ class WebMainWindow(QMainWindow):
         self.resize(1440, 900)
         self.store = SkillStore()
         self.profile = ProfileStore()
+        self.library = Library()
+        self._lib_selected: set[str] = set()
         self.builtin = load_builtin()
         self.registry = self.builtin + self.store.list_learned()
         self.analysis: dict | None = None
@@ -126,9 +129,20 @@ class WebMainWindow(QMainWindow):
             "song": self._song_state,
             "mood": dict(self._mood),
             "profile": self.profile.counts(),
+            "library": self._library_state(),
             "busy": self._busy,
             "llm": {"model": self._llm.model or "unset", "protocol": self._llm.protocol},
         }
+
+    def _library_state(self) -> list[dict]:
+        rows = []
+        for m in self.library.list():
+            a = self.library.cached_analysis(m["file"])
+            rows.append({"id": m["id"], "title": m["title"], "duration": m.get("duration", 0),
+                         "bpm": (a or {}).get("tempo", {}).get("folded_bpm"),
+                         "camelot": (a or {}).get("key", {}).get("camelot"),
+                         "selected": m["id"] in self._lib_selected})
+        return rows
 
     def _push_state(self) -> None:
         if not self._page_ready:
@@ -219,6 +233,24 @@ class WebMainWindow(QMainWindow):
                 self.player.set_track_trim(i, v)
                 if i < len(self._trims): self._trims[i] = v
                 if self._song_state: self._song_state["trims"] = list(self._trims)
+            elif action == "lib_toggle":
+                eid = str(p.get("id", ""))
+                if p.get("on"):
+                    self._lib_selected.add(eid)
+                else:
+                    self._lib_selected.discard(eid)
+                self._push_state()
+            elif action == "lib_clear":
+                self._lib_selected.clear(); self._push_state()
+            elif action == "lib_load":
+                entry = self.library.get(str(p.get("id", "")))
+                if entry:
+                    self.log(f"Loading “{entry['title']}” to the deck…")
+                    self._load_entry(entry, also_source=True)
+            elif action == "lib_remove":
+                eid = str(p.get("id", ""))
+                self.library.remove(eid); self._lib_selected.discard(eid)
+                self.log(f"Removed {eid} from the library."); self._push_state()
             elif action == "mood":
                 self._mood = {"v": float(p.get("v", 0.0)), "a": float(p.get("a", 0.0)), "touched": True}
             elif action == "rate": self.rate_source(int(p.get("rating", 0)))
@@ -241,37 +273,58 @@ class WebMainWindow(QMainWindow):
         if not path:
             return
         self.log(f"Importing {Path(path).name}…")
-        self._bg(lambda: import_local(path, data_dir() / "ingest"), self._on_imported)
+        self._bg(lambda: import_local(path, data_dir() / "ingest"), lambda r, e: self._on_ingested(r, e, url=""))
 
     def fetch_youtube(self, url: str) -> None:
         url = (url or "").strip()
         if not url:
             return
         self.log(f"Fetching {url} with yt-dlp (local use only)…")
-        self._bg(lambda: fetch_youtube(url, data_dir() / "ingest"), self._on_imported)
+        self._bg(lambda: fetch_youtube(url, data_dir() / "ingest"), lambda r, e: self._on_ingested(r, e, url=url))
 
-    def _on_imported(self, wav, err) -> None:
+    def _on_ingested(self, res, err, url: str = "") -> None:
         if err:
             self.log(f"Import failed: {err.splitlines()[0]}"); return
-        self.source_wav = Path(wav)
-        self.log("Audio ready — running on-device analysis …")
-        self._bg(self._analyze_and_learn, self._on_analyzed)
+        wav, meta = res
+        entry = self.library.add(title=meta.get("title", Path(wav).stem), url=url, path=wav,
+                                 duration=meta.get("duration", 0.0), move=True)
+        self._lib_selected.add(entry["id"])
+        self.log(f"Library: added “{entry['title']}” ({entry['duration']:.0f}s) — analysing …")
+        self._load_entry(entry, also_source=True)
 
-    def _analyze_and_learn(self):
-        a = analyze_file(self.source_wav)
-        lr = observe(a, self.builtin, self.store, frozen=False)
-        return a, lr
+    def _load_entry(self, entry: dict, also_source: bool = False) -> None:
+        def work():
+            a, ev = analyze_cached(entry["file"], self.library, self.builtin, self.store)
+            # stash analysis summary into the library meta for badges
+            meta_path = self.library.root / entry["id"] / "meta.json"
+            try:
+                meta = json.loads(meta_path.read_text())
+                meta.update({"bpm": a["tempo"]["folded_bpm"], "camelot": a["key"]["camelot"],
+                             "tonic": a["key"]["tonic"], "mode": a["key"]["mode"]})
+                meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1))
+            except Exception:
+                pass
+            return a, ev, entry
+        self._bg(work, lambda r, e: self._on_entry_analyzed(r, e, also_source=also_source))
 
-    def _on_analyzed(self, res, err) -> None:
+    def _on_entry_analyzed(self, res, err, also_source: bool = False) -> None:
         if err:
             self.log(f"Analysis failed: {err.splitlines()[0]}"); return
-        a, lr = res
-        self.analysis = a
+        a, ev, entry = res
+        if ev and ev.get("outcome") not in ("cached",):
+            self.log(f"SKILLS: {ev['outcome'].upper()} — {ev['message']}")
         self.registry = self.builtin + self.store.list_learned()
+        if also_source:
+            self.source_wav = Path(entry["file"])
+            self._apply_analysis(a, self.source_wav, title=entry["title"])
+        self._emit_skills(); self._push_state()
+
+    def _apply_analysis(self, a: dict, path: Path, title: str = "") -> None:
+        self.analysis = a
         k, t = a["key"], a["tempo"]
-        peaks, dur = peaks_from_audio(self.source_wav)
+        peaks, dur = peaks_from_audio(path)
         self._source_state = {
-            "title": self.source_wav.name, "bpm": t["folded_bpm"], "bpm_conf": t["confidence"],
+            "title": title or Path(path).name, "bpm": t["folded_bpm"], "bpm_conf": t["confidence"],
             "tonic": k["tonic"], "mode": k["mode"], "camelot": k["camelot"], "key_conf": k["confidence"],
             "lufs": a["energy"]["lufs_est"], "swing": a["swing_estimate"],
             "density": a["timbre"]["onset_density"], "centroid": a["timbre"]["spectral_centroid_hz"],
@@ -282,7 +335,6 @@ class WebMainWindow(QMainWindow):
         self.log(f"ANALYSIS: {t['folded_bpm']:.0f} BPM (conf {t['confidence']:.2f}) · {k['tonic']} {k['mode']} {k['camelot']} (conf {k['confidence']:.2f}) · "
                  f"swing {a['swing_estimate']:.2f} · density {a['timbre']['onset_density']:.1f}/s · centroid {a['timbre']['spectral_centroid_hz']:.0f} Hz · "
                  f"LUFS {a['energy']['lufs_est']:.1f} · sections {[s['label'] for s in a['sections']]}")
-        self.log(f"SKILLS: {lr.outcome.upper()} — {lr.message}")
         self._emit_skills(); self._push_state()
 
     def rate_source(self, rating: int) -> None:
@@ -305,6 +357,11 @@ class WebMainWindow(QMainWindow):
             if p.get("bars"): req["bars"] = int(p["bars"])
         except Exception:
             pass
+        if p.get("duration_s"):
+            try:
+                req["duration_s"] = float(p["duration_s"])
+            except Exception:
+                pass
         if mode == "likes":
             prof = self.profile.summary(self.builtin)
             if prof:
@@ -313,10 +370,36 @@ class WebMainWindow(QMainWindow):
             else:
                 self.log("likes profile is empty — rate some analysed tracks first; writing a generic track.")
         analysis, source_wav = self.analysis, self.source_wav
+        mix_ids = [str(i) for i in (p.get("library_ids") or [])] if mode == "mix" else []
         self._busy = True
         self.log(f"→ [{mode}] {text}")
 
         def work():
+            if mode == "mix":
+                entries = [e for e in (self.library.get(i) for i in mix_ids) if e]
+                if not entries:
+                    raise RuntimeError("select one or more songs in the LIBRARY first (mix mode)")
+                sources = []
+                for e in entries:
+                    a, _ev = analyze_cached(e["file"], self.library, self.builtin, self.store)
+                    sources.append({"path": e["file"], "analysis": a, "label": e["title"], "title": e["title"]})
+                if not req.get("bpm"):
+                    req["bpm"] = float(sources[0]["analysis"]["tempo"]["folded_bpm"])
+                req.setdefault("duration_s", 60.0)
+                sdir = Path(tempfile.mkdtemp(prefix="cyberdj-mix-"))
+                slices = prepare_mix_sources(sources, sdir)
+                if len(slices) < 2:
+                    raise RuntimeError("could not prepare mix segments (tracks too short?)")
+                self.bridge.log.emit("MIX: " + "; ".join(
+                    f"{x['label']} {x['kind']} {x['bars']} bars @ {x['bpm']} BPM ({x['camelot']}, .speed({x['speed_to_mix']}))" for x in slices))
+                agent = SongAgent(client, self.registry, store=self.store, learn_from_output=True)
+                res = agent.generate(req, sources[0]["analysis"], slices=slices, slices_dir=sdir)
+                loop_wav = None
+                if res.ok and res.compiled is not None:
+                    loop_wav = agent.workdir / "song_loop.wav"
+                    render_compiled(res.compiled, loop_wav, loops=1, tail=0.3, intensity=1.0)
+                return res, loop_wav
+
             from app.llm.client import LLMClient
             try:
                 client = LLMClient()

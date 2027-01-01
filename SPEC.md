@@ -503,6 +503,7 @@ and a "what was learned" card after each novel first analysis
 | **mood** | mood picker (2-D pad + text) → §7.4 table |
 | **likes** | profile vectors of ⭐ tracks → constraints + genre priors |
 | **remix** | source analysis + §7.5 grammar brief |
+| **mix** | selected library songs → `prepare_mix_sources` (per-source bed/alt segments on each source's downbeat grid, Camelot + `.speed()` beatmatch ratios) → one continuous arrangement with phrase-locked DJ transitions; `duration_s` → bars |
 | **random** | smooth prior sampling over the bank (seeded) |
 
 ### 9.4 Remix slicing (concretely)
@@ -599,7 +600,10 @@ create (one-shot, all listen-back checks pass), remix (YouTube ingest → slices
 audibly replayed → verdict pass), YouTube ingest, learner lifecycle on real + generated audio
 (a generated remix produced a new *learned style* skill). 38 tests green. Additions beyond
 the original plan: `check_slices()` validator in the repair loop (a remix must actually play
-its slices), chord-symbol key check for listen-back (`app/musicbrain/chords.py`).
+its slices), chord-symbol key check for listen-back (`app/musicbrain/chords.py`). Later additions: song **library**
+with per-hash analysis cache, **MIX mode** (multi-track overlay via `prepare_mix_sources` +
+`.speed()` beatmatching + DJ-transition brief; `duration_s` → bars), three.js UI, bass-reactive
+volumetric pulses; 35 builtin skills incl. `dj.multi_track_mix` and `remix.overlay_beats`.
 
 ---
 

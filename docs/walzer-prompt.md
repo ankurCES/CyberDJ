@@ -105,6 +105,29 @@ const chops = sound("slice_007 ~ slice_007 ~").gain(0.5).rev(); // arrange slice
   trigger it with `sound("<id>")` (no `.note()`).
 - Everything else (drums, bass, chords) uses the bundled sounds above.
 
+## Multi-song DJ mix (mix mode brief)
+
+When the brief is a MIX of staged song segments (ids like `mix01_bed`, `mix02_alt`):
+
+```js
+import { samples, song, sound, stack } from "walzerjs";
+samples({ mix01_bed: "mix01_bed.wav", mix02_bed: "mix02_bed.wav" }, "cyberdj://samples");
+
+const segA = sound("mix01_bed").speed(0.968).gain(0.62).during("0-16");        // beatmatched, 8-bar phrase x2
+const segB = sound("mix02_bed").speed(0.968).gain("<0 0.2 0.6 0.62>").hpf(curve([11000, 300]).slow(4)).during("16-32");
+const bed = stack(sound("bd*4").gain(0.78), sound("hh(8,16)").gain(0.15).swing(0.15, 4)).duck(0.35).during("0-32");
+const pads = chord("<Am F C G>").voicing().sound("pad").gain(0.04).room(0.3).during("8-32");
+
+export default song({ title: "DJ mix", bpm: 120, bars: 32, seed: 4 }, { segA, segB, bed, 0.5: { pads } });
+```
+
+- `.speed(ratio)` = the DJ pitch-ride: mix BPM ÷ segment BPM (±4% invisible, ≤8% ok).
+- Transitions on the bar line only: bass swap (outgoing keeps kick+bass one extra bar), EQ swap
+  (outgoing `.lpf` closes while incoming `.hpf` opens), filter sweep, or a reverb/delay wash
+  (raise `.room`/`.delay` 1–2 bars, then cut; the tail rings into the next segment).
+- One drum bed drives the mix, ducked under the focused segment (`.duck`, or thin to
+  hats/percussion when the segment has its own strong drums). Use the brief's `duration_s` → bars.
+
 ## Good habits
 
 - Always `.voicing()` on chord parts; bass = `chord(...).rootNotes(2)`.

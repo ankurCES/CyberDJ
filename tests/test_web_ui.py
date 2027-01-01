@@ -51,6 +51,7 @@ def test_web_window_bridge_roundtrip(tmp_path, monkeypatch):
         # skills list rendered in the modal body (33 builtin rows)
         n = _js(app, w, "document.querySelectorAll('#skills-body .skill').length")
         assert n is not None and int(n) >= 33
-        assert "33 builtin" in _js(app, w, "document.getElementById('skills-count').textContent")
+        from app.skills.registry import load_builtin
+        assert f"{len(load_builtin())} builtin" in _js(app, w, "document.getElementById('skills-count').textContent")
     finally:
         w.close()

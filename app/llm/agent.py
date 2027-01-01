@@ -44,7 +44,7 @@ def check_slices(brief: dict, compiled: CompiledSong, sidecar: dict | None = Non
     if not want:
         return None
     used = [a["id"] for a in compiled.manifest.get("assets", [])
-            if any(("slice" in a["id"] or a["id"].startswith("smp")) for _ in [0]) and "slice" in a["id"]]
+            if any(w in a["id"] for w in want)]
     if used:
         return None
     return (

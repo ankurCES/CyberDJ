@@ -13,6 +13,8 @@ def main() -> int:
     enable_audio = os.environ.get("CYBERDJ_NO_AUDIO") != "1"
     w = MainWindow(enable_audio=enable_audio)
     w.show()
+    w.raise_()
+    w.activateWindow()
     return app.exec()
 
 

@@ -11,7 +11,7 @@ const DEMO = (typeof qt === 'undefined' || !window.qt || !qt.webChannelTransport
 
 const state = {
   playing: false, position: 0, loop: 0, spectrum: new Array(BANDS).fill(0),
-  source: null, song: null, mood: { v: 0, a: 0, touched: false }, profile: { likes: 0, dislikes: 0 },
+  source: null, song: null, mood: { v: 0, a: 0, touched: false }, profile: { likes: 0, dislikes: 0 }, library: [],
   busy: false, llm: { model: 'offline', protocol: '' }, mode: 'create',
 };
 let backend = null;
@@ -471,6 +471,7 @@ function bindUI() {
   for (const id of ['url', 'btn-fetch', 'btn-open', 'modes', 'bpm', 'bars', 'status', 'status-text',
     'src-title', 'src-badges', 'src-sections', 'src-hint', 'btn-like', 'btn-dislike', 'taste',
     'mood-hint', 'moodpad', 'song-title', 'song-badges', 'song-hint', 'tracks',
+    'lib-list', 'lib-hint', 'btn-lib-clear', 'dur',
     'chat-log', 'ask', 'btn-gen', 'btn-skills', 'btn-play', 'btn-stop', 'pos', 'time',
     'intensity', 'volume', 'btn-export', 'skills-modal', 'skills-backdrop', 'skills-body',
     'skills-count', 'btn-skills-close', 'btn-skills-reset', 'toast']) ui[id] = $(id);
@@ -482,6 +483,7 @@ function bindUI() {
   ui['btn-fetch'].onclick = () => { const u = ui.url.value.trim(); if (u) cmd('fetch', { url: u }); };
   ui.url.addEventListener('keydown', (e) => { if (e.key === 'Enter') ui['btn-fetch'].onclick(); });
   ui['btn-like'].onclick = () => cmd('rate', { rating: 1 });
+  ui['btn-lib-clear'].onclick = () => cmd('lib_clear');
   ui['btn-dislike'].onclick = () => cmd('rate', { rating: -1 });
 
   ui.modes.querySelectorAll('.pill').forEach((p) => {
@@ -489,7 +491,11 @@ function bindUI() {
   });
 
   const gen = () => {
-    const payload = { text: ui.ask.value.trim(), mode: state.mode, bpm: Number(ui.bpm.value) || 0, bars: Number(ui.bars.value) || 0 };
+    const dur = Number(ui.dur.value) || 0;
+    const payload = { text: ui.ask.value.trim(), mode: state.mode, bpm: Number(ui.bpm.value) || 0,
+                      bars: Number(ui.bars.value) || 0,
+                      duration_s: dur || (state.mode === 'mix' ? 60 : 0),
+                      library_ids: (state.library || []).filter((r) => r.selected).map((r) => r.id) };
     cmd('generate', payload); ui.ask.value = '';
   };
   ui['btn-gen'].onclick = gen;
@@ -655,6 +661,38 @@ function applyState(st) {
         .map(([k, v, c]) => `<span class="badge ${c}">${v}</span>`).join('');
       ui['src-sections'].innerHTML = (s.sections || []).map((x) => `<span class="sec ${x.label}">${x.label} · ${Math.round(x.end - x.start)}s</span>`).join('');
       srcPeaks = s.peaks; srcRingDirty = true;
+    }
+  }
+
+  // -- library (multi-select) --
+  const lib = st.library || [];
+  state.library = lib;
+  const libKey = lib.map((r) => r.id + (r.selected ? '1' : '0') + (r.bpm || '')).join('|');
+  if (libKey !== state.__libKey) {
+    state.__libKey = libKey;
+    const box = ui['lib-list']; box.innerHTML = '';
+    const nsel = lib.filter((r) => r.selected).length;
+    ui['lib-hint'].textContent = nsel ? `${nsel} selected — pick MIX + a duration, then GENERATE` :
+      'Fetch a link or open a file — songs land here. Tick several → MIX.';
+    for (const r of lib) {
+      const row = document.createElement('div'); row.className = 'lib-row' + (r.selected ? ' sel' : '');
+      const bx = document.createElement('span'); bx.className = 'box';
+      const t = document.createElement('span'); t.className = 't'; t.textContent = r.title; t.title = r.title;
+      const bd = document.createElement('span'); bd.className = 'badges';
+      if (r.bpm) {
+        const b1 = document.createElement('span'); b1.className = 'mini hot'; b1.textContent = `${Math.round(r.bpm)} BPM`;
+        const b2 = document.createElement('span'); b2.className = 'mini'; b2.textContent = r.camelot || '';
+        const b3 = document.createElement('span'); b3.className = 'mini'; b3.textContent = `${Math.round(r.duration || 0)}s`;
+        bd.append(b1, b2, b3);
+      } else {
+        const b0 = document.createElement('span'); b0.className = 'mini'; b0.textContent = 'unanalysed';
+        bd.append(b0);
+      }
+      const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'remove';
+      x.onclick = (e) => { e.stopPropagation(); cmd('lib_remove', { id: r.id }); };
+      row.onclick = () => cmd('lib_toggle', { id: r.id, on: !r.selected });
+      row.ondblclick = () => cmd('lib_load', { id: r.id });
+      row.append(bx, t, bd, x); box.appendChild(row);
     }
   }
 

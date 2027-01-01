@@ -180,7 +180,7 @@ class MainWindow(QMainWindow):
         if not url:
             return
         self.log(f"Fetching {url} with yt-dlp (local use only)…")
-        self._bg(lambda: fetch_youtube(url, data_dir() / "ingest"), self._on_imported)
+        self._bg(lambda: fetch_youtube(url, data_dir() / "ingest")[0], self._on_imported)
 
     def _on_imported(self, wav, err) -> None:
         if err:

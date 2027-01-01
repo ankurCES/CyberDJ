@@ -13,6 +13,7 @@ CRAFT_BY_MODE = {
     "mood": ["creation.arrangement_arc", "theory.modes_and_mood", "creation.groove_and_swing", "engineering.mix_balance_and_gain"],
     "random": ["creation.arrangement_arc", "creation.melody_and_hooks", "creation.groove_and_swing", "engineering.space_and_depth"],
     "remix": ["remix.chop_and_rearrange", "remix.layering_under_source", "remix.filter_journey_and_edits", "engineering.eq_and_dynamics"],
+    "mix": ["dj.multi_track_mix", "remix.overlay_beats", "dj.phrase_and_transitions", "engineering.mix_balance_and_gain", "creation.arrangement_arc"],
     "enhance": ["remix.layering_under_source", "engineering.mix_balance_and_gain", "engineering.space_and_depth", "dj.harmonic_and_energy_mixing"],
     "likes": ["creation.arrangement_arc", "creation.melody_and_hooks", "engineering.mix_balance_and_gain", "dj.harmonic_and_energy_mixing"],
 }
@@ -47,7 +48,11 @@ def _skill_card(s: Skill, dist: Optional[float] = None) -> dict:
 def build_brief(request: dict, analysis: Optional[dict], registry: list[Skill],
                 slices: Optional[list[dict]] = None) -> dict:
     """request: {mode, text, valence, arousal, style, bpm, key, bars, seed, profile}."""
-    mode = (request.get("mode") or ("remix" if analysis is not None and request.get("text", "").lower().startswith(("remix", "enhance", "add")) else ("remix" if analysis is not None else "create"))).lower()
+    auto = "remix"
+    if analysis is not None and slices:
+        if len({s.get("label") for s in slices}) > 1:
+            auto = "mix"
+    mode = (request.get("mode") or (auto if analysis is not None else "create")).lower()
     if mode not in CRAFT_BY_MODE:
         mode = "remix" if analysis is not None else "create"
     rng = random.Random(request.get("seed", 0) if request.get("seed") is not None else None)
@@ -145,7 +150,13 @@ def build_brief(request: dict, analysis: Optional[dict], registry: list[Skill],
     if analysis is not None and request.get("key") and request.get("camelot"):
         targets["key_relation_to_source"] = relationship(analysis["key"]["camelot"], request["camelot"])
 
-    targets["bars"] = int(request.get("bars") or (16 if mode == "remix" else 8))
+    targets["bars"] = int(request.get("bars") or 0)
+    if not targets["bars"] and request.get("duration_s"):
+        bar_s = 4 * 60.0 / max(targets["bpm"], 20.0)
+        targets["bars"] = int(min(512, max(4, round(float(request["duration_s"]) / bar_s))))
+        targets["duration_s"] = round(float(request["duration_s"]), 1)
+    if not targets["bars"]:
+        targets["bars"] = 16 if mode == "remix" else 8
     targets["mood"] = {"quadrant": quadrant, "valence": round(valence, 2), "arousal": round(arousal, 2),
                        "mode_bias": mood["mode"], "bpm_band": mood["bpm_band"],
                        "brightness": mood["brightness"], "suggested_progressions": mood["progressions"]}
@@ -177,7 +188,19 @@ def build_brief(request: dict, analysis: Optional[dict], registry: list[Skill],
             f"same key, relative ({src_cam[:-1]}{'B' if src_cam.endswith('A') else 'A'}), or ±1 neighbour — unless the user explicitly asks for a lift (+2) or a clash."
         )
         constraints.append(f"Source tempo is {targets['bpm']:.0f} BPM; stay within ±4% unless asked.")
-    if mode == "remix":
+    if mode == "mix":
+        by_label: dict[str, list[dict]] = {}
+        for seg in (slices or []):
+            by_label.setdefault(seg.get("label", "?"), []).append(seg)
+        parts = []
+        for label, segs in by_label.items():
+            ids = ", ".join(x["id"] for x in segs)
+            parts.append(f"{label}: segments [{ids}] at {segs[0]['bpm']} BPM ({segs[0]['camelot']}), "
+                         f"{segs[0]['bars']}-bar bed + {segs[0].get('kind','alt')} material, beatmatch with .speed({segs[0].get('speed_to_mix')})")
+        constraints.append("This is a DJ-style MIX of " + str(len(by_label)) + " track(s) overlaid into ONE continuous arrangement: " + "; ".join(parts) + ".")
+        constraints.append("Sequence segments in 8/16-bar phrases with .during() windows; never cut mid-phrase; use proper DJ transitions: bass swap, EQ swap (close the outgoing's highs while the incoming opens), filter sweep, or a reverb/delay wash that rings into the next segment.")
+        constraints.append("Keep ONE drum bed driving the whole mix and duck it under whichever segment is the focus; alternate A-material (beds) and B-material (alt segments) for an energy arc.")
+    elif mode == "remix":
         constraints.append("This is a REMIX of the source: use the staged slice assets (see assets) as the musical spine, plus bundled sounds for new layers.")
     elif mode == "enhance":
         constraints.append("Enhance: keep the source prominent (slice asset track) and add complementary layers in its key and tempo.")

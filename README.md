@@ -17,12 +17,14 @@ analyser and a "DJ chat".
 | Capability | State |
 |---|---|
 | On-device analysis (BPM, DP beat/downbeat grid, key + Camelot, sections, energy, timbre, chord hints, mood) | ✅ `app/analysis` — verified against synthetic ground-truth tracks |
-| **Skills library** — 33 researched skills (creation, remix, sound engineering, DJ craft, theory, 18 genres) | ✅ `app/skills/builtin/*.yaml` |
+| **Skills library** — 35 researched skills (creation, remix, sound engineering, DJ craft incl. multi-track mixing, theory, 18 genres) | ✅ `app/skills/builtin/*.yaml` |
 | **Self-evolving learner** — first analysis of an unseen style learns a new skill; repeats reinforce it; close skills merge | ✅ `app/skills/learner.py` (learned → reinforced → stable, audit log, freeze/reset) |
 | LLM song writer (Anthropic-compatible endpoint from `.env`; MiniMax-M3 by default; OpenAI-compatible fallback) | ✅ `app/llm` — live-verified |
 | Generate → compile → **repair with Walzer's line-numbered errors** → render → **listen back** (re-analyse own audio vs brief) | ✅ `app/llm/agent.py` |
 | Walzer native engine via ctypes (`music_render`, `music_track_trim`, `music_intensity`, `music_sample`, seek/jump) | ✅ `app/playback` + `engine-bridge/` (Node sidecar) |
 | Remix of the analysed source: slice on downbeats → stage as samples → LLM re-arranges them | ✅ `app/analysis/slicing.py` (`samples(..., "cyberdj://samples")`) |
+| **Song library** — YouTube links become named, analysed library entries (BPM, Camelot, duration) with multi-select | ✅ `app/library.py` (per-content-hash analysis cache) |
+| **MIX mode (DJ overlay)** — select songs + duration + mood → one continuous mix: all sources staged as beatmatched segments (`.speed()` pitch-ride), phrase-locked transitions (bass swap / EQ swap / filter sweep / reverb-delay wash), ducked drum bed, energy arc, `duration_s` → bars | ✅ `prepare_mix_sources` + brief `mix` mode — live-verified (2-track 45 s mix, all listen-back checks PASS) |
 | **three.js 3D UI** (QWebEngineView + QWebChannel): bloom-lit scene — glowing core, radial spectrum halo, source/song waveform rings, 7k spectrum-reactive particles, volumetric light shafts, ACES tone mapping — inside a dark glass HUD (source card, mood pad, track faders, transport, DJ chat, skills modal, toasts) | ✅ `ui-web/` + `app/ui/web_window.py` (classic Qt window kept as fallback: `CYBERDJ_CLASSIC_UI=1`) |
 | YouTube ingest (yt-dlp + ffmpeg) and local file import | ✅ `app/ingest` — live-verified (fetch → analyse → learner → remix) |
 | Mood pad (valence×arousal), 👍/👎 taste profile driving **likes** mode, **random** mode, slice-usage validator in the repair loop | ✅ `app/ui`, `app/profile`, `app/llm/agent.py` |
@@ -45,7 +47,7 @@ cp .env.example .env    # fill MINIMAX_API_KEY (or any Anthropic/OpenAI-compatib
 
 # 4) run
 make ui         # the app (unsets foreign QT_PLUGIN_PATH — see below)
-make test       # 39 tests: theory, analysis, skills, bridge/engine, agent loops, remix, profile, classic UI + WebEngine bridge tests
+make test       # 44 tests: theory, analysis, skills, bridge/engine, agent loops, remix, profile, classic UI + WebEngine bridge tests
 ```
 
 > **Qt env gotcha:** if another Qt app on the machine exports `QT_PLUGIN_PATH` (e.g. an IDE
