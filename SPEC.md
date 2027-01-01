@@ -2,6 +2,9 @@
 
 **Version:** 0.1.0-draft · **Status:** planning · **Date:** 2026-12-31
 
+> **Two apps.** `make ui` starts the **studio**, the on-device auto DJ specified in §16. Sections 1 to 15 describe the
+> earlier LLM harness, now `make ui-llm`. Where they differ (time-stretching, non-goals, UI, storage), §16 governs the studio.
+
 An LLM-driven **music harness**: a Qt desktop app (macOS + Linux) built on the
 [Walzer](https://github.com/DominikScholz/walzer) engine that analyses real music on
 device and — via a configurable LLM — creates new beats/songs, remixes, enhances or
@@ -641,3 +644,51 @@ volumetric pulses; 35 builtin skills incl. `dj.multi_track_mix` and `remix.overl
   dependency (no static linking, no copy-paste of its source) ✓. yt-dlp: Unlicense ✓.
 - YouTube content: ingested locally for personal use only; the app never uploads or
   redistributes; first-run notice states this.
+
+---
+
+## 16. Studio: the on-device auto DJ
+
+**Goal.** Any number of the listener's own songs plus a mood become one continuous, danceable set, with no cloud and no
+waiting. Python standard-library server, browser page, no Qt, no LLM, no Walzer.
+
+### 16.1 Flow
+
+```
+playlist link / signed-in browser / files ─▶ crate ─▶ listen ─▶ split voice ─▶ ready
+mood + picks (or none) ─▶ plan (JSON) ─▶ page plays: recordings rendered per section + beat, bass, chops synthesised live
+```
+
+### 16.2 Listening (`cyberdj.groove/1`)
+
+Band-wise spectral flux onsets → autocorrelation tempo → dynamic-programming beats → comb refinement → downbeat phase.
+Per beat: tuning-corrected chroma, sung activity, sung pitch per 16th, level. Per song: key, a 16-step × 3-band groove
+profile, micro-timing, 8th swing, Longuet-Higgins & Lee syncopation. Voice split: macOS `AUSoundIsolation`, music = mix − voice;
+elsewhere a centre-channel mask.
+
+### 16.3 Planning
+
+- **Pairing**: a voice sits on another song's music by harmony (.40), tempo with half/double time (.35) and groove profile (.25), after AutoMashUpper.
+- **Order**: shortest path over pair costs plus distance from the mood's energy arc.
+- **Tempo**: least squares in log tempo between each song's own, its neighbours' and the mood's line, limited to ±.32 octave (about 25 %). Two-song sets share one tempo; longer sets glide while two songs share the floor.
+- **Key**: each song shifts up to 4 semitones towards the voice before it.
+- **Phrases**: 4-bar grid, hooks (loud and sung) for drops, no cuts through a sung line, no repeats while others are left.
+- **Transitions**: blend with a bass swap when harmony and tempo allow, otherwise filter, echo-out or cut.
+- Instrumental songs never get a voice part.
+
+### 16.4 Twist
+
+Eight drum styles. One is chosen by likeness to the song's groove, tempo range, mood, taste and not repeating the last; then bred
+for lock with the original, medium syncopation (Witek et al. 2014) and staying off the singer's attacks. Bass follows kick and
+chords; chops re-pitch sung syllables to the chord.
+
+### 16.5 Storage and privacy
+
+`<data>/crate/<id>/` (audio, voice, music, `track.json`), `taste.json`, `studio.json` (browser name only), `mixes/` (cache, cleared at
+start, last three sets kept). Songs in the older library are read in place and never deleted. Cookies are used to list playlists only.
+The server binds to 127.0.0.1, checks `Host`, requires `X-CyberDJ` on POST and sends a strict content security policy.
+
+### 16.6 Checks
+
+`tests/test_studio.py`: ground-truth tempo, beats, key and voice; warp timing and purity; planner invariants for 1, 2, 3 and 7 songs in
+every mood; link and cookie rules; crate clean-up; server refusals and clips.

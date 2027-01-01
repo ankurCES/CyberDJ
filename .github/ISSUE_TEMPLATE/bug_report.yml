@@ -1,0 +1,60 @@
+name: Bug report
+description: Something doesn't work, or doesn't sound right
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please don't attach copyrighted audio, cookies or API keys. A song title or a link is enough.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app?
+      options:
+        - Auto DJ (make ui)
+        - LLM song writer (make ui-llm)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      options:
+        - Adding songs or YouTube
+        - Tempo, beat or key is wrong
+        - The mix sounds wrong
+        - The page or the animation
+        - Saving as WAV
+        - Installing or starting
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For sound problems, give the mood, the songs, and the time in the set.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce it
+      placeholder: |
+        1. Pick two songs
+        2. Press Party
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: macOS 26.5, M4, Chrome
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Terminal output
+      description: Anything printed where you ran the app. Remove personal details first.
+      render: text

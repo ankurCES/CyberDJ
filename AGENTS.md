@@ -1,6 +1,7 @@
 # AGENTS.md — working rules for coding agents (and humans) in CyberDJ
 
-This repo is an LLM-driven music harness: a **PySide6 (Qt) desktop app** that analyses
+This repo holds two apps. The main one (`make ui`) is the **studio**: an on-device auto DJ with a browser page
+(`app/studio`, `studio-web`, SPEC §16). The earlier one (`make ui-llm`) is an LLM-driven music harness: a **PySide6 (Qt) desktop app** that analyses
 music on device and generates/remixes songs as **Walzer** code, played by the **Walzer
 native Rust engine**. Read `SPEC.md` first — it is the source of truth for architecture.
 This file tells you how to work *inside* it without breaking things.
@@ -51,6 +52,9 @@ cp .env.example .env             # then fill keys (MiniMax primary)
 
 | Path | What | Rules |
 |---|---|---|
+| `app/studio/` | the auto DJ: `listen` (beat, key, groove), `stems` (voice split, warp), `groove` (drums, bass, chops), `dj` (plan + render), `crate` (songs, taste), `server` (localhost API) | no Qt, no LLM, no Walzer; the page gets plans as JSON and audio per section; changing a track's fields means bumping `cyberdj.groove/N` |
+| `studio-web/` | the studio page: `app.js`, `sound.js` (Web Audio, live and bounce share one graph), `ascii.js` (WebGL2 glyph particles) | plain ES modules, no dependencies, no CDN; keep the Astrid MIT notice in `ascii.js` |
+| `native/stems.swift` | Apple voice isolator as a command line tool | compiled on first use into `<data>/bin`; must stay sample-aligned |
 | `app/analysis/` | DSP feature extractors | numpy/librosa only; every extractor pure (WAV in → dict out); synthetic ground-truth tests |
 | `app/musicbrain/` | theory engine (Camelot, Euclid, mood, remix briefs) | no I/O, no LLM, no numpy-heavy code; pure + exhaustive unit tests |
 | `app/skills/` | builtin skills (creation, remix, engineering, dj, genre), registry, matcher, **self-evolving learner**, store | builtin = versioned researched data (md+yaml); learner = deterministic, unit-tested on synthetic styles; learned store = user data dir, never in repo |
@@ -61,7 +65,6 @@ cp .env.example .env             # then fill keys (MiniMax primary)
 | `ui-web/` | **three.js 3D frontend** (scene, HUD, bridge glue) | no bundler/build step: plain ES modules + committed `vendor/three` + `vendor/qwebchannel.js`; never load from a CDN; must run in demo mode (no Qt) via `tools/web_shot.py`; HUD must stay usable if WebGL init fails |
 | `app/ingest/` | yt-dlp + ffmpeg wrappers | subprocess with timeouts; never shells out with user text unescaped |
 | `engine-bridge/` | Node sidecar compiling song JS → Score v2 | depends only on `walzerjs` + typescript; 10 s timeout; errors as `{line, message}` |
-| `native/` | build script + ctypes binding | binding must mirror `music_engine.h` 1:1 (checked by a test) |
 | `docs/walzer-notes.md` | pinned Walzer API digest | regenerate on version bumps only |
 | `tests/` | pytest | see SPEC §14 |
 
@@ -112,6 +115,12 @@ If your change touches analysis, run the synthetic ground-truth suite first
 3. Run golden-audio tests; if hashes change, update them *in a separate commit* with the
    reason in the message.
 
+## Lessons
+
+Read `docs/LESSONS.md` before changing anything structural: it records what the studio and the LLM
+harness do, the traps that were hit (audio thread, state-loop hashing, spectrum window, quality tiers,
+key detection, Qt env) and the rules that keep them fixed.
+
 ## Current phase
 
 M0–M8 implemented and verified on macOS: engine bridge, playback, analysis, LLM agent loops
@@ -130,8 +139,17 @@ make demo                                   # compile + native render of the dem
 .venv/bin/python -m app.tools.generate --fake --out /tmp/out          # scripted LLM agent loop
 .venv/bin/python -m app.tools.generate --mode create --text "…" --bpm 118 --bars 8 --key "A minor" --camelot 8A
 .venv/bin/python -m app.tools.learn_check track.wav [track2.wav]      # learner outcomes
-make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH)
+make ui-llm                                 # LLM GUI (env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH)
 ```
+
+### Studio rules
+
+- `make ui` serves `http://localhost:8777`. Every request must name localhost and every POST must carry `X-CyberDJ: 1`; keep both checks.
+- Browser cookies are read by yt-dlp only to **list** playlists. Never pass them to a download, log them or store them.
+- Everything CyberDJ plays itself (beat, bass, chops) is synthesised in the page, so edits are instant. Only recordings are rendered in Python.
+- Render sections as playback nears them, never a whole set up front: seeks would queue behind it and long sets would fill the disk.
+- Clips are 1× tape of one section plus a 40 ms tail. Timing lives in `mix.grid` (seconds per beat); nothing else keeps time.
+- Cost to hold: about 1 s analysis per song, about 0.1 s per six-song plan, under 1 s from mood to sound, about 1 ms per animation frame.
 
 ### UI rules (three.js frontend)
 
@@ -144,9 +162,9 @@ make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2
 - Bass-reactive pulses: `triggerPulse()` is fired by the fast/slow bass-envelope onset detector
   in `render()` (threshold 0.085, min interval 0.11 s). Deterministic debug hooks:
   `window.__cyberdjPulse()` (force a pulse) and `window.__pulseCount` (onsets fired).
-- The spectrum feed (`_on_chunk` in `web_window.py` / `classic_window.py`) needs an 8192-sample
-  window and power bands (`10·log10`, mapped −5…+50 dB → 0..1) — a 2048 FFT leaves bands under
-  ~110 Hz empty and the visuals saturate.
+- The spectrum feed (`PlaybackService._update_spectrum` in `app/ui/player.py`, render thread) needs an
+  8192-sample window and power bands (`10·log10`, mapped −5…+50 dB → 0..1) — a 2048 FFT leaves bands
+  under ~110 Hz empty and the visuals saturate. `web_window`/`classic_window` only read `player.bands`.
 - WebGL is unavailable under `QT_QPA_PLATFORM=offscreen` — the page must keep working (HUD only);
   screenshots with 3D need the cocoa platform.
 - `CYBERDJ_CLASSIC_UI=1` selects the Qt-widget window (`classic_window.py`, still covered by `tests/test_ui.py`).
@@ -170,7 +188,7 @@ make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2
 
 - `numpy<2.3` is required (numba 0.63b1 in the venv breaks on numpy 2.6: `np.row_stack`).
 - Qt children inherit a foreign `QT_PLUGIN_PATH` when launched from another Qt app's
-  shell — always launch the UI through `make ui` (or unset `QT_PLUGIN_PATH`/`QML2_IMPORT_PATH`).
+  shell — always launch the LLM UI through `make ui-llm` (or unset `QT_PLUGIN_PATH`/`QML2_IMPORT_PATH`).
 - The `key` listen-back check is computed from the song's **chord symbols**
   (`app/musicbrain/chords.py`), not from audio chroma: a generated song's chords are
   quiet under drums and chroma key detection is unreliable there. Audio key is still

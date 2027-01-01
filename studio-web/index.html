@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberDJ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f3d34'/%3E%3Cpath d='M2 5h9v3H2z' fill='%23ff8a7a'/%3E%3Cpath d='M5 8h9v3H5z' fill='%238fd3ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>CyberDJ</h1>
+  <form id="add">
+    <label class="sr" for="link">YouTube playlist or song link</label>
+    <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube playlist link">
+    <button>Add songs</button>
+  </form>
+  <button id="connect" aria-haspopup="dialog">Use my YouTube playlists</button>
+  <label class="btn">Add files<input id="files" class="sr" type="file" accept="audio/*,.m4a,.flac,.opus,.webm" multiple></label>
+</header>
+
+<aside aria-label="Your songs">
+  <div class="crate-head">
+    <h2>Your songs</h2>
+    <button id="clear" class="quiet" hidden>Clear picks</button>
+  </div>
+  <input id="find" type="search" placeholder="Find a song" aria-label="Find a song" hidden>
+  <ul id="songs"></ul>
+  <button id="more" hidden></button>
+  <p id="taste"></p>
+</aside>
+
+<main>
+  <section id="moods" aria-label="Auto DJ">
+    <p id="ask"></p>
+    <div id="mood-row" role="group" aria-label="Mood"></div>
+  </section>
+
+  <section id="show" aria-label="Now playing">
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="now" aria-live="polite"></div>
+  </section>
+
+  <section id="mat" aria-label="The set" hidden>
+    <div id="lanes"></div>
+    <div id="scroll" tabindex="-1"><div id="tape"></div></div>
+  </section>
+
+  <section id="bench" hidden>
+    <div id="beat">
+      <div class="beat-head"><h2 id="beat-name"></h2><button id="twist">New beat, bass and chops</button></div>
+      <div id="pads" role="group" aria-label="Beat steps"></div>
+    </div>
+    <div id="feel">
+      <label>Swing <input id="swing" type="range" min="0" max="100"></label>
+      <label>Pump <input id="pump" type="range" min="0" max="100"></label>
+      <label>Voice echo <input id="echo" type="range" min="0" max="50"></label>
+      <div class="pace"><span>Tempo</span><button id="slower">Slower</button><button id="faster">Faster</button></div>
+    </div>
+  </section>
+
+  <footer id="transport" hidden>
+    <button id="play" aria-label="Play"></button>
+    <output id="clock"></output>
+    <button id="loop" aria-pressed="false">Loop this part</button>
+    <span class="gap"></span>
+    <button id="reshuffle">Mix it differently</button>
+    <span id="rate" role="group" aria-label="Teach CyberDJ your taste"><button id="like">More like this</button><button id="skip">Less like this</button></span>
+    <button id="save">Save as WAV</button>
+  </footer>
+</main>
+
+<dialog id="account" aria-labelledby="account-title">
+  <h2 id="account-title">Use my YouTube playlists</h2>
+  <div id="account-body"></div>
+  <form method="dialog"><button class="quiet">Close</button></form>
+</dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

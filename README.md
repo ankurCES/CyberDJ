@@ -1,145 +1,121 @@
-# CyberDJ 🎧
+# CyberDJ
 
-**An LLM-driven music harness.** Paste a YouTube link or drop a file — CyberDJ analyses the
-music **entirely on your device** (beats, key, structure, energy, timbre) and then a
-built-in LLM-DJ creates whatever you ask for: a brand-new beat, a remix of what you
-played, a background groove under it, a mood-shifted re-imagining — or just *surprise me*.
+[![License: MIT](https://img.shields.io/badge/license-MIT-ffd05a)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-8fd3ff)
+![macOS, Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-c9b0ff)
+![Runs on device, no API key](https://img.shields.io/badge/runs-on%20device%2C%20no%20API%20key-7fe7dc)
+[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-ff8a7a)](CONTRIBUTING.md)
 
-Every piece of music is a [**Walzer**](https://github.com/DominikScholz/walzer) song — a
-few lines of readable code — rendered by Walzer's native Rust engine, in a PySide6 (Qt 6)
-desktop UI with waveform decks, beat grids, section maps, live track faders, a spectrum
-analyser and a "DJ chat".
+**An auto DJ for your own playlists that runs on your Mac.** Bring in a YouTube playlist, pick any number of
+songs or none, and press a mood. CyberDJ plays one continuous set: voices laid over other songs' music, tempos
+ridden up or down to meet, and new drums, bass and vocal chops underneath.
 
-![CyberDJ three.js UI — live run: YouTube-derived source analysis + compiled remix song playing](docs/images/ui-screenshot.png)
+![CyberDJ playing a four-song Party set, with Paper Lanterns sung over the music of Nightbus](docs/images/studio.webp)
 
-## What works today
+[Install](#install) | [Use it](#use-it) | [How it works](#how-it-works) | [Privacy](#privacy-and-your-music) | [Contribute](#contributing)
 
-| Capability | State |
-|---|---|
-| On-device analysis (BPM, DP beat/downbeat grid, key + Camelot, sections, energy, timbre, chord hints, mood) | ✅ `app/analysis` — verified against synthetic ground-truth tracks |
-| **Skills library** — 35 researched skills (creation, remix, sound engineering, DJ craft incl. multi-track mixing, theory, 18 genres) | ✅ `app/skills/builtin/*.yaml` |
-| **Self-evolving learner** — first analysis of an unseen style learns a new skill; repeats reinforce it; close skills merge | ✅ `app/skills/learner.py` (learned → reinforced → stable, audit log, freeze/reset) |
-| LLM song writer (Anthropic-compatible endpoint from `.env`; MiniMax-M3 by default; OpenAI-compatible fallback) | ✅ `app/llm` — live-verified |
-| Generate → compile → **repair with Walzer's line-numbered errors** → render → **listen back** (re-analyse own audio vs brief) | ✅ `app/llm/agent.py` |
-| Walzer native engine via ctypes (`music_render`, `music_track_trim`, `music_intensity`, `music_sample`, seek/jump) | ✅ `app/playback` + `engine-bridge/` (Node sidecar) |
-| Remix of the analysed source: slice on downbeats → stage as samples → LLM re-arranges them | ✅ `app/analysis/slicing.py` (`samples(..., "cyberdj://samples")`) |
-| **Song library** — YouTube links become named, analysed library entries (BPM, Camelot, duration) with multi-select | ✅ `app/library.py` (per-content-hash analysis cache) |
-| **MIX mode (DJ overlay)** — select songs + duration + mood → one continuous mix: all sources staged as beatmatched segments (`.speed()` pitch-ride), phrase-locked transitions (bass swap / EQ swap / filter sweep / reverb-delay wash), ducked drum bed, energy arc, `duration_s` → bars | ✅ `prepare_mix_sources` + brief `mix` mode — live-verified (2-track 45 s mix, all listen-back checks PASS) |
-| **three.js 3D UI** (QWebEngineView + QWebChannel): bloom-lit scene — glowing core, radial spectrum halo, source/song waveform rings, 7k spectrum-reactive particles, volumetric light shafts, ACES tone mapping — inside a dark glass HUD (source card, mood pad, track faders, transport, DJ chat, skills modal, toasts) | ✅ `ui-web/` + `app/ui/web_window.py` (classic Qt window kept as fallback: `CYBERDJ_CLASSIC_UI=1`) |
-| YouTube ingest (yt-dlp + ffmpeg) and local file import | ✅ `app/ingest` — live-verified (fetch → analyse → learner → remix) |
-| Mood pad (valence×arousal), 👍/👎 taste profile driving **likes** mode, **random** mode, slice-usage validator in the repair loop | ✅ `app/ui`, `app/profile`, `app/llm/agent.py` |
-| Reference CLI tools | `make demo`, `make analyze FILE=…`, `make generate MODE=… TEXT=…` |
+## Install
 
-## Quickstart (macOS / Linux)
+You need a Mac with Apple silicon, [Homebrew](https://brew.sh) and Xcode's command line tools (`xcode-select --install`).
 
 ```sh
-# 1) Python 3.12 env
+brew install uv ffmpeg deno
+git clone https://github.com/ankurCES/CyberDJ.git && cd CyberDJ
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python PySide6 "numpy<2.3" scipy librosa soundfile httpx python-dotenv pyyaml pytest yt-dlp
-
-# 2) Walzer engine + compiler (Rust cdylib + Node parser)
-git clone https://github.com/DominikScholz/walzer third_party/walzer
-cd third_party/walzer && npm ci && cargo build --release -p walzer && cd ../..
-(cd engine-bridge && npm install)
-
-# 3) LLM config
-cp .env.example .env    # fill MINIMAX_API_KEY (or any Anthropic/OpenAI-compatible endpoint)
-
-# 4) run
-make ui         # the app (unsets foreign QT_PLUGIN_PATH — see below)
-make test       # 44 tests: theory, analysis, skills, bridge/engine, agent loops, remix, profile, classic UI + WebEngine bridge tests
+uv pip install --python .venv/bin/python -e .
+make ui
 ```
 
-> **Qt env gotcha:** if another Qt app on the machine exports `QT_PLUGIN_PATH` (e.g. an IDE
-> shell), PySide6 picks up the wrong Qt plugins. `make ui` runs with
-> `env -u QT_PLUGIN_PATH -u QML2_IMPORT_PATH`; do the same manually if you launch
-> `python -m app.ui.app` yourself.
+CyberDJ opens in your browser at <http://localhost:8777>. ffmpeg decodes audio, and deno lets yt-dlp read YouTube.
 
-**Try it headless without any network:**
+Linux is untested. The app should run there with a simpler way of separating voices, because the neural voice
+isolator is part of macOS.
 
-```sh
-make demo                                        # compile + render the built-in demo song
-make analyze FILE=some.wav                       # TrackAnalysis + self-evolving learner
-.venv/bin/python -m app.tools.generate --fake --out /tmp/out   # scripted LLM; full agent loop
-```
+## Use it
 
-### Live-verified runs (MiniMax-M3 over the Anthropic-compatible endpoint)
+**1. Add songs.** Paste a playlist link, choose *Use my YouTube playlists*, or drop in audio files. Each song takes
+about ten seconds to learn, and you can start as soon as the first is ready.
 
-- **Create** — *"make a moody 118 bpm A minor techno groove, 8 bars"* → one shot, compile+render,
-  all four listen-back checks PASS (117.2 BPM, A minor 8A, −14.7 LUFS, 17.8 s).
-- **Remix from YouTube** — real video → yt-dlp WAV → on-device analysis → 4 downbeat slices →
-  LLM wrote "Golden Hour Layback House": source slices as bed/hook/chop/reversed pointer
-  (15 slice assets staged into the engine) + original house beat, first attempt hit two
-  compile errors (`Track "pad" appears more than once in song()`) which the repair loop fixed.
-- **Self-evolution** — the learner fired on a generated output and wrote
-  *"Learned style · 120 BPM · A minor · near Jazz"* into the user skill store.
+**2. Press a mood.** Party, Late night, Chill or Workout. One song becomes a remix, two a mashup, more a full set. Pick
+nothing and CyberDJ chooses up to six songs that suit the mood.
 
-## The UI
+![A two-song Late night mashup that trades voices between Salt Flats and Slow Ferry](docs/images/studio-mashup.webp)
 
-The default window is a **three.js** scene (`ui-web/`, three.js 0.188 vendored locally — no CDN)
-rendered by a **QWebEngineView** and driven over **QWebChannel**:
+**3. Change it while it plays.** Every song is a colour of tape. Click a strip to mute or unmute that part of the set.
 
-- **Scene** — displaced fresnel core + wireframe shell, 288-instance radial spectrum halo
-  (bass → magenta, mids → violet/cyan, highs → lime), source & generated-loop **waveform rings**
-  from the analysed peaks, a 7,000-point **particle projection** of the spectrum (custom GLSL,
-  additive), **bass-reactive volumetric lighting pulses** — a fast/slow bass-onset (kick)
-  detector fires: an expanding rim-lit light shell, a hot flare of the volumetric light shafts
-  (additive noise-streaked cones), the core halo glow, halo-bar flare, bloom kick and a camera
-  thump — plus starfield, floor rings, **UnrealBloom** post-processing + ACES tone mapping.
-- **Spectrum feed** — an 8192-sample power spectrum (≈0.17 s window; 2048 leaves the sub-100 Hz
-  bands between bins) mapped from −5…+50 dB to 0..1 at chunk rate, so kicks visibly jump.
-- **HUD** (HTML/CSS glassmorphism) — source analysis card (BPM/key/Camelot/LUFS/sections/mood
-  badges), mood pad (valence×arousal canvas), song track faders → `music_track_trim`,
-  transport + intensity/volume → `music_intensity`, DJ chat, skills modal (learned skills
-  highlighted), toasts for "new style learned" / "song ready".
-- **Bridge** — Python pushes a ~20 Hz state JSON (spectrum, peaks, position, analysis, tracks,
-  mood, profile, busy) via `bridge.state`; the HUD sends actions via `bridge.cmd(action, payload)`
-  (`play`, `seek`, `trim`, `intensity`, `generate`, `mood`, `rate`, `fetch`, `open`, `export`, `hello`…).
-- **Performance**: audio renders on its own thread into a PCM ring (GUI thread only copies bytes
-  — ~0.2 ms/tick, 0 underruns in tests); the HUD state is throttled (20 Hz playing / 4 Hz idle);
-  the scene runs at CSS resolution with a 60 fps cap and adaptive quality tiers keyed on the
-  measured frame cost (~0.7 ms/frame on an M4).
-- `ui-web/` is served to the WebEngine from a localhost `UiServer` (file:// blocks ES modules).
-  **Demo mode**: open the page without Qt (or `python tools/web_shot.py out.png`) to preview the
-  visuals with synthetic data. `CYBERDJ_CLASSIC_UI=1` forces the original Qt-widget window.
+![The timeline: voice, music, old drums, new beat, new bass and voice chops for each part of the set](docs/images/studio-timeline.webp)
+
+Tap the pads to rewrite the beat, move Swing, Pump and Voice echo, or ask for a new beat, bass and chops.
+
+![The beat pads for a Bhangra beat, beside the Swing, Pump, Voice echo and Tempo controls](docs/images/studio-beat.webp)
+
+**4. Keep it.** *Save as WAV* writes the whole set to a file. *More like this* and *Less like this* teach CyberDJ which
+beats you enjoy.
 
 ## How it works
 
-```
-YouTube / file ─▶ ingest (yt-dlp, ffmpeg)
-      ─▶ on-device analysis (librosa/numpy): BPM · beats · key/Camelot · sections · energy · timbre · chords · mood
-      ─▶ skills registry: 33 builtin + learned skills; fingerprint match → known | reinforce | LEARN new skill
-      ─▶ brief builder (music theory + matched skills + slice manifest + constraints)
-      ─▶ LLM (Anthropic-compatible, .env) → Walzer song JS + sidecar
-      ─▶ compile sidecar (walzerjs, Node) ── errors: "Line N: …" ──▶ repair loop (≤3)
-      ─▶ Walzer native engine (Rust cdylib, ctypes): stage samples → load Score v2 → render
-      ─▶ listen-back: re-analyse own render vs targets (BPM, key by chord symbols, loudness, duration) → revise (≤2)
-      ─▶ three.js UI (WebEngine + QWebChannel): bloom scene · spectrum halo · waveform rings · particles · light shafts · glass HUD
-```
+| Step | What happens | Time on an M4 |
+|---|---|---|
+| Listen | Finds tempo, beats, downbeat, key, tuning, swing, micro-timing and a 16-step groove profile | about 1 s a song |
+| Separate | macOS's own voice isolator lifts out the singer, and the sung pitch is tracked | about 6 s a song |
+| Plan | Chooses song order, tempos, key shifts, which voice goes over which music, and the transitions | 0.1 s for six songs |
+| Render | Stretches and re-pitches only the parts about to play | under 1 s to first sound |
+| Twist | Breeds drums from a style that suits the song, then adds bass and vocal chops | instant |
 
-### The self-evolving skills loop
+- **Pairing** scores harmony, tempo and rhythm together, so a voice lands on music that fits it.
+- **Groove** is scored too. Listeners report the most urge to move at medium syncopation, so beats aim for that and for
+  locking with the original drums.
+- **Songs still sound like themselves.** Tempo bends by at most about 25% and pitch by 4 semitones.
+- **The flying characters are the music.** Each sung note streaks past at its own pitch and each drum hit bursts. The
+  renderer is a small WebGL2 version of [gen-ascii-game](https://github.com/ankurCES/gen-ascii-game).
 
-- **First analysis of any content hash** runs the learner (`app/skills/learner.py`):
-  fingerprint → nearest-skill distance over the registry →
-  `≤ TAU_MATCH` known/reinforce · `> TAU_NOVEL` **learn** (new `learned_style` skill YAML in
-  `<appdata>/skills/learned/`, status `provisional` → `reinforced` → `stable` at 5 observations,
-  parent = nearest builtin) · converging learned skills merge.
-- Learned skills live locally (`~/Library/Application Support/CyberDJ/skills` or
-  `~/.local/share/CyberDJ/skills`), are data + prompt text (never code), and every moment is
-  logged to `events.jsonl`. The brief builder injects the top matching skills — learned ones
-  first when relevant — into the LLM prompt and lets their params shape the brief.
-- The learner also runs on **generated output** (`learn_from_output`), so the library grows
-  from what the harness makes as well as from what it analyses.
+The full design, with its research sources, is in [SPEC.md, section 16](SPEC.md#16-studio-the-on-device-auto-dj).
 
-Full architecture and research base: [SPEC.md](SPEC.md). Agent rules: [AGENTS.md](AGENTS.md).
-Pinned Walzer API digest: [docs/walzer-notes.md](docs/walzer-notes.md) · LLM cheat-sheet: [docs/walzer-prompt.md](docs/walzer-prompt.md).
+## Privacy and your music
 
-## Platforms
+- Analysis, separation, mixing and playback all happen on your machine. The only network use is YouTube.
+- There is no Google login. If you choose *Use my YouTube playlists*, yt-dlp reads the YouTube session of a browser you
+  are already signed in to, only to list your playlists. Songs are downloaded without it, and CyberDJ remembers only
+  the browser's name. Chrome may ask for your Keychain password, and Safari needs Full Disk Access for your terminal.
+- Your library is in `~/Library/Application Support/CyberDJ`.
+- CyberDJ is for personal use. Music belongs to its rights holders, and you are responsible for following YouTube's
+  terms and for what you do with a saved mix.
 
-macOS (Apple Silicon) and Linux. Windows: unplanned for v1.
+## The LLM song writer
+
+The repository also holds the earlier CyberDJ, a desktop app in which an LLM writes and remixes songs as
+[Walzer](https://github.com/DominikScholz/walzer) code. It starts with `make ui-llm` and has its own
+[setup and guide](docs/llm-song-writer.md).
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app/studio/` | The auto DJ: listening, separation, beat making, planning and the local server |
+| `studio-web/` | The page: interface, sound and ASCII stage |
+| `native/stems.swift` | The voice isolator helper, compiled on first use |
+| `app/ingest/` | YouTube playlists and audio |
+| `app/`, `ui-web/`, `engine-bridge/` | The LLM song writer |
+| `tests/` | Tests for both apps |
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), which covers setup, tests
+and ground rules. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Please report security
+problems [privately](SECURITY.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Walzer is MIT. Downloaded/streamed media remains the property
-of its rights holders; ingest is local, personal, user-initiated (you are responsible for
-compliance with the source site's terms).
+[MIT](LICENSE). The ASCII renderer is adapted from gen-ascii-game, and the song writer uses Walzer; both are MIT licensed.
+
+**Topics:**
+[auto-dj](https://github.com/topics/auto-dj),
+[mashup](https://github.com/topics/mashup),
+[remix](https://github.com/topics/remix),
+[beat-detection](https://github.com/topics/beat-detection),
+[music-information-retrieval](https://github.com/topics/music-information-retrieval),
+[music-generation](https://github.com/topics/music-generation),
+[web-audio-api](https://github.com/topics/web-audio-api),
+[webgl2](https://github.com/topics/webgl2),
+[ascii-art](https://github.com/topics/ascii-art),
+[yt-dlp](https://github.com/topics/yt-dlp)

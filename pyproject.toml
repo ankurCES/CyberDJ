@@ -1,11 +1,10 @@
 [project]
 name = "cyberdj"
-version = "0.2.0"
-description = "CyberDJ — LLM-driven music harness on the Walzer engine (on-device analysis, skills, remix, Qt UI)"
+version = "0.3.0"
+description = "CyberDJ: on-device auto DJ for your YouTube playlists, plus an LLM song writer on the Walzer engine"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
-  "PySide6>=6.7",
   "numpy>=1.26,<2.3",
   "scipy>=1.12",
   "librosa>=0.10",
@@ -17,10 +16,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+llm-ui = ["PySide6>=6.7"]      # only for `make ui-llm`; about 1.2 GB
+dev = ["pytest>=8.0", "PySide6>=6.7"]
 
 [project.scripts]
-cyberdj = "app.ui.app:main"
+cyberdj = "app.studio.server:main"
+cyberdj-llm = "app.ui.app:main"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
