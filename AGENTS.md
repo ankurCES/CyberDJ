@@ -151,6 +151,21 @@ make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2
   screenshots with 3D need the cocoa platform.
 - `CYBERDJ_CLASSIC_UI=1` selects the Qt-widget window (`classic_window.py`, still covered by `tests/test_ui.py`).
 
+### Performance rules (learned the hard way — do not regress)
+
+- **Audio:** `app/ui/player.py` renders on a dedicated thread into a 2 s PCM ring (target 0.5 s
+  lead); the spectrum (8192-window FFT) is computed on that thread too. The GUI thread only
+  drains pre-rendered int16 bytes (~0.2 ms/tick). Never call `engine.render`/FFT/numpy work on
+  the GUI thread, and never put extra work in the 10 ms drain timer.
+- **State loop:** `web_window._push_state` is throttled (20 Hz while playing/busy, 4 Hz idle,
+  dirty flag + `_invalidate_library()`). `Library.list()` uses the hash stored in `meta.json` —
+  it must never sha256 audio files; `_lib_rows` caches the rows for the HUD.
+- **three.js:** pixel ratio 1 (CSS resolution — Retina 2× = 4× bloom pixels), 60 fps cap
+  (rAF skip under 12.5 ms), adaptive tiers driven by measured render cost (`window.__renderMs`,
+  `__avgMs`) NOT raw fps (rAF can be OS-paced at 30 Hz). Diagnostic hooks: `__getPerf()`,
+  `__setTier(t)`, `__fps`. At tier 3 bloom is off; tier 2 also drops shafts + halves particles.
+- WebEngine flags set in `app/ui/app.py`: `--enable-gpu-rasterization --ignore-gpu-blocklist`.
+
 ### Environment gotchas found on this machine
 
 - `numpy<2.3` is required (numba 0.63b1 in the venv breaks on numpy 2.6: `np.row_stack`).

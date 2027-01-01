@@ -10,6 +10,7 @@ import json
 import queue
 import tempfile
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -83,16 +84,17 @@ class WebMainWindow(QMainWindow):
         self._source_state: dict | None = None
         self._song_state: dict | None = None
         self._trims: list[float] = []
-        self._bands = np.zeros(BANDS, dtype=np.float32)
-        self._last_chunk: np.ndarray | None = None
         self._pos, self._loop = 0.0, 0.0
+        self._dirty = True
+        self._last_push = 0.0
+        self._lib_rows: list[dict] | None = None
+        self._lib_rows_dirty = True
         self._bgq: queue.Queue = queue.Queue()
         self._log_backlog: list[str] = []
         self._llm = llm_settings()
 
         self.player = PlaybackService(self, enable_audio=enable_audio)
         self.player.position_changed.connect(self._on_position)
-        self.player.chunk_rendered.connect(self._on_chunk)
 
         self.view = QWebEngineView(self)
         self.view.setContextMenuPolicy(self.view.contextMenuPolicy())
@@ -124,7 +126,7 @@ class WebMainWindow(QMainWindow):
         return {
             "playing": self.player.playing,
             "position": round(self._pos, 3), "loop": round(self._loop, 3),
-            "spectrum": [round(float(v), 3) for v in self._bands],
+            "spectrum": [round(float(v), 3) for v in self.player.bands],
             "source": self._source_state,
             "song": self._song_state,
             "mood": dict(self._mood),
@@ -134,19 +136,34 @@ class WebMainWindow(QMainWindow):
             "llm": {"model": self._llm.model or "unset", "protocol": self._llm.protocol},
         }
 
+    def _invalidate_library(self) -> None:
+        self._lib_rows_dirty = True
+        self._dirty = True
+
     def _library_state(self) -> list[dict]:
+        """Cached library rows (rebuilt only when the library or selection changes)."""
+        if self._lib_rows is not None and not self._lib_rows_dirty:
+            return self._lib_rows
         rows = []
         for m in self.library.list():
-            a = self.library.cached_analysis(m["file"])
+            cached = self.library.cached_analysis_meta(m)
             rows.append({"id": m["id"], "title": m["title"], "duration": m.get("duration", 0),
-                         "bpm": (a or {}).get("tempo", {}).get("folded_bpm"),
-                         "camelot": (a or {}).get("key", {}).get("camelot"),
+                         "bpm": cached.get("bpm"), "camelot": cached.get("camelot"),
                          "selected": m["id"] in self._lib_selected})
+        self._lib_rows = rows
+        self._lib_rows_dirty = False
         return rows
 
-    def _push_state(self) -> None:
+    def _push_state(self, force: bool = False) -> None:
+        """Push the state JSON at ≤20 Hz while playing / when dirty, 4 Hz idle."""
         if not self._page_ready:
             return
+        now = time.monotonic()
+        interval = 0.05 if (self.player.playing or self._busy) else 0.25
+        if not force and not self._dirty and (now - self._last_push) < interval:
+            return
+        self._dirty = False
+        self._last_push = now
         try:
             self.bridge.state.emit(json.dumps(self._build_state()))
         except Exception:
@@ -186,36 +203,13 @@ class WebMainWindow(QMainWindow):
     def _on_position(self, pos: float, loop: float) -> None:
         self._pos, self._loop = pos, loop
 
-    def _on_chunk(self, audio: np.ndarray) -> None:
-        """Log-band spectrum for the visuals. An 8192-sample window (≈0.17 s) is needed for
-        real resolution under 100 Hz (2048 samples has 23 Hz bins → low bands fall between bins);
-        band power in dB is mapped from [-5, +50] dB to 0..1."""
-        self._last_chunk = audio
-        mono = audio.mean(axis=1).astype(np.float32)
-        if not hasattr(self, "_spec_buf"):
-            self._spec_buf = np.zeros(0, dtype=np.float32)
-        self._spec_buf = np.concatenate([self._spec_buf, mono])[-8192:]
-        n = len(self._spec_buf)
-        if n < 8192:
-            return
-        spec = np.abs(np.fft.rfft(self._spec_buf * np.hanning(n))) ** 2
-        freqs = np.fft.rfftfreq(n, 1 / self.player.rate)
-        edges = np.geomspace(35, 16000, BANDS + 1)
-        out = np.zeros(BANDS, dtype=np.float64)
-        for i in range(BANDS):
-            m = (freqs >= edges[i]) & (freqs < edges[i + 1])
-            if m.any():
-                out[i] = spec[m].mean()
-        db = 10 * np.log10(out + 1e-9)
-        norm = np.clip((db + 5.0) / 55.0, 0, 1).astype(np.float32)
-        self._bands = 0.45 * self._bands + 0.55 * norm
-
     # ------------------------------------------------------------------ commands from JS
     def handle_cmd(self, action: str, payload: str) -> None:
         try:
             p = json.loads(payload) if payload else {}
         except Exception:
             p = {}
+        self._dirty = True
         try:
             if action == "hello":
                 for line in self._log_backlog:
@@ -239,9 +233,9 @@ class WebMainWindow(QMainWindow):
                     self._lib_selected.add(eid)
                 else:
                     self._lib_selected.discard(eid)
-                self._push_state()
+                self._invalidate_library(); self._push_state()
             elif action == "lib_clear":
-                self._lib_selected.clear(); self._push_state()
+                self._lib_selected.clear(); self._invalidate_library(); self._push_state()
             elif action == "lib_load":
                 entry = self.library.get(str(p.get("id", "")))
                 if entry:
@@ -250,6 +244,7 @@ class WebMainWindow(QMainWindow):
             elif action == "lib_remove":
                 eid = str(p.get("id", ""))
                 self.library.remove(eid); self._lib_selected.discard(eid)
+                self._invalidate_library()
                 self.log(f"Removed {eid} from the library."); self._push_state()
             elif action == "mood":
                 self._mood = {"v": float(p.get("v", 0.0)), "a": float(p.get("a", 0.0)), "touched": True}
@@ -289,6 +284,7 @@ class WebMainWindow(QMainWindow):
         entry = self.library.add(title=meta.get("title", Path(wav).stem), url=url, path=wav,
                                  duration=meta.get("duration", 0.0), move=True)
         self._lib_selected.add(entry["id"])
+        self._invalidate_library()
         self.log(f"Library: added “{entry['title']}” ({entry['duration']:.0f}s) — analysing …")
         self._load_entry(entry, also_source=True)
 
@@ -314,6 +310,7 @@ class WebMainWindow(QMainWindow):
         if ev and ev.get("outcome") not in ("cached",):
             self.log(f"SKILLS: {ev['outcome'].upper()} — {ev['message']}")
         self.registry = self.builtin + self.store.list_learned()
+        self._invalidate_library()
         if also_source:
             self.source_wav = Path(entry["file"])
             self._apply_analysis(a, self.source_wav, title=entry["title"])
@@ -421,6 +418,7 @@ class WebMainWindow(QMainWindow):
 
     def _on_generated(self, out, err) -> None:
         self._busy = False
+        self._dirty = True
         if err:
             self.log(f"Generation error: {err.splitlines()[0]}"); return
         res, loop_wav = out

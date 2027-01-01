@@ -95,6 +95,10 @@ rendered by a **QWebEngineView** and driven over **QWebChannel**:
 - **Bridge** — Python pushes a ~20 Hz state JSON (spectrum, peaks, position, analysis, tracks,
   mood, profile, busy) via `bridge.state`; the HUD sends actions via `bridge.cmd(action, payload)`
   (`play`, `seek`, `trim`, `intensity`, `generate`, `mood`, `rate`, `fetch`, `open`, `export`, `hello`…).
+- **Performance**: audio renders on its own thread into a PCM ring (GUI thread only copies bytes
+  — ~0.2 ms/tick, 0 underruns in tests); the HUD state is throttled (20 Hz playing / 4 Hz idle);
+  the scene runs at CSS resolution with a 60 fps cap and adaptive quality tiers keyed on the
+  measured frame cost (~0.7 ms/frame on an M4).
 - `ui-web/` is served to the WebEngine from a localhost `UiServer` (file:// blocks ES modules).
   **Demo mode**: open the page without Qt (or `python tools/web_shot.py out.png`) to preview the
   visuals with synthetic data. `CYBERDJ_CLASSIC_UI=1` forces the original Qt-widget window.

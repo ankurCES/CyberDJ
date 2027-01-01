@@ -47,22 +47,40 @@ class Library:
                 import shutil
                 shutil.copy2(path, dest)
         meta = {"id": entry_id, "title": title, "url": url, "duration": round(float(duration or 0), 2),
-                "added": time.strftime("%Y-%m-%d %H:%M:%S"), "file": str(dest)}
+                "added": time.strftime("%Y-%m-%d %H:%M:%S"), "file": str(dest), "hash": file_hash(dest)}
         (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
         return meta
 
     def list(self) -> list[dict]:
+        """All entries. The content hash is stored in meta.json at add time — never hash the
+        audio files here (list() is called from the state loop)."""
         out = []
         for d in sorted(self.root.iterdir(), key=lambda p: p.name):
             m = d / "meta.json"
             if m.exists():
                 try:
                     meta = json.loads(m.read_text())
-                    meta["hash"] = file_hash(meta["file"])
+                    if "hash" not in meta:
+                        meta["hash"] = file_hash(meta["file"])
+                        m.write_text(json.dumps(meta, ensure_ascii=False, indent=1))
                     out.append(meta)
                 except Exception:
                     continue
         return out
+
+    def cached_analysis_meta(self, meta: dict) -> dict:
+        """Badge data (bpm/camelot) for a library entry: meta.json fields or the cached analysis file."""
+        if meta.get("bpm") is not None:
+            return {"bpm": meta.get("bpm"), "camelot": meta.get("camelot")}
+        h = meta.get("hash") or file_hash(meta["file"])
+        p = self.analysis_path(h)
+        if not p.exists():
+            return {}
+        try:
+            a = json.loads(p.read_text())
+            return {"bpm": a["tempo"]["folded_bpm"], "camelot": a["key"]["camelot"]}
+        except Exception:
+            return {}
 
     def get(self, entry_id: str) -> dict | None:
         for m in self.list():

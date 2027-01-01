@@ -320,24 +320,8 @@ class MainWindow(QMainWindow):
         self._last_chunk = audio
 
     def _update_spectrum(self) -> None:
-        if self._last_chunk is None or not self.player.playing:
-            return
-        mono = self._last_chunk.mean(axis=1).astype(np.float32)
-        if not hasattr(self, "_spec_buf"):
-            self._spec_buf = np.zeros(0, dtype=np.float32)
-        self._spec_buf = np.concatenate([self._spec_buf, mono])[-8192:]
-        n = len(self._spec_buf)
-        if n < 8192:
-            return
-        spec = np.abs(np.fft.rfft(self._spec_buf * np.hanning(n))) ** 2
-        freqs = np.fft.rfftfreq(n, 1 / self.player.rate)
-        edges = np.geomspace(35, 16000, self.spectrum.bands + 1)
-        bands = np.zeros(self.spectrum.bands, dtype=np.float64)
-        for i in range(self.spectrum.bands):
-            m = (freqs >= edges[i]) & (freqs < edges[i + 1])
-            bands[i] = spec[m].mean() if m.any() else 0.0
-        db = 10 * np.log10(bands + 1e-9)
-        self.spectrum.set_bands(np.clip((db + 5.0) / 55.0, 0, 1).astype(np.float32))
+        if self.player.playing:
+            self.spectrum.set_bands(self.player.bands)
 
     def export_wav(self) -> None:
         if self.compiled is None:

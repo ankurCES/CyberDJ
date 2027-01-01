@@ -58,10 +58,53 @@ float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
              mix(mix(hash13(i+vec3(0,0,1)), hash13(i+vec3(1,0,1)), f.x), mix(hash13(i+vec3(0,1,1)), hash13(i+vec3(1,1,1)), f.x), f.y), f.z); }
 `;
 
+// ---- adaptive quality (frame rate vs visual cost) ----
+const quality = { tier: 0, dpr: 1, fps: 60, frames: 0, acc: 0, lastT: 0 };
+function applySize() {
+  if (!renderer || !composer) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(quality.dpr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(quality.dpr);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (partMat) partMat.uniforms.uPR.value = quality.dpr;
+}
+function applyTier() {
+  const t = quality.tier;
+  quality.dpr = t === 0 ? 1 : (t === 1 ? 0.78 : 0.6);
+  applySize();
+  if (shafts) for (const s of shafts) s.cone.visible = t < 2;          // tier 2: shafts off
+  if (particles) particles.geometry.setDrawRange(0, t >= 2 ? 3200 : 7000);
+  if (haloMesh) haloMesh.visible = true;
+  if (bloom) bloom.enabled = t < 3;                                     // tier 3: no bloom
+  window.__qualityTier = t;
+}
+function adaptQuality(rawDt) {
+  // Decide on the actual cost of a frame (CPU submit measured around render()), not raw fps:
+  // rAF can be paced at 30 Hz by the OS/occlusion even when the scene is nearly free.
+  quality.frames++; quality.acc += rawDt;
+  if (quality.acc < 1.5) return;
+  quality.fps = quality.frames / quality.acc;
+  quality.frames = 0; quality.acc = 0; window.__fps = quality.fps;
+  const ms = window.__renderMs || 0;
+  quality.avgMs = quality.avgMs ? quality.avgMs * 0.7 + ms * 0.3 : ms;
+  window.__avgMs = Math.round(quality.avgMs * 100) / 100;
+  const heavy = quality.avgMs > 9 || (quality.fps < 42 && quality.avgMs > 4);
+  if (heavy && quality.tier < 3) { quality.tier++; applyTier(); quality.good = 0; return; }
+  if (quality.avgMs < 3.5 && quality.fps > 24 && quality.tier > 0) {
+    quality.good = (quality.good || 0) + 1;
+    if (quality.good >= 2) { quality.good = 0; quality.tier--; applyTier(); }
+    return;
+  }
+  quality.good = 0;
+}
+
 function init3D() {
   const canvas = $('scene');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(quality.dpr);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
@@ -338,13 +381,7 @@ function init3D() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  window.addEventListener('resize', () => {
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    partMat.uniforms.uPR.value = renderer.getPixelRatio();
-  });
+  window.addEventListener('resize', applySize);
   window.addEventListener('pointermove', (e) => {
     mouseX = (e.clientX / window.innerWidth) * 2 - 1;
     mouseY = (e.clientY / window.innerHeight) * 2 - 1;
@@ -352,7 +389,7 @@ function init3D() {
   renderer.setAnimationLoop(render);
 }
 
-let lastT = performance.now(), tAcc = 0, spinAcc = 0, ringSpin = 0, energyS = 0, bassS = 0;
+let lastT = performance.now(), tAcc = 0, spinAcc = 0, ringSpin = 0, energyS = 0, bassS = 0, firstFrame = true;
 let bassFast = 0, bassSlow = 0, pulse = 0, lastOnset = -1;
 function triggerPulse(strength) {
   let sh = null;
@@ -365,7 +402,12 @@ function triggerPulse(strength) {
 window.__cyberdjPulse = () => { pulse = 1.0; triggerPulse(0.8); };   // deterministic hook (tests / screenshots)
 let pulseCount = 0;
 function render(now) {
-  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; tAcc += dt;
+  if (document.hidden && !firstFrame) return;
+  const p0 = performance.now();
+  const rawDt = (now - lastT) / 1000;
+  if (!firstFrame && rawDt < 0.0125) return;         // ~60 fps cap (rAF runs at 120 Hz on ProMotion)
+  const dt = Math.min(0.05, rawDt); lastT = now; tAcc += dt; firstFrame = false;
+  adaptQuality(Math.min(0.2, rawDt));
 
   // smooth spectrum (real when playing, gentle idle breathing otherwise)
   let sum = 0, bass = 0;
@@ -463,7 +505,10 @@ function render(now) {
 
   bloom.strength = 0.30 + energyS * 0.30 + bassS * 0.10 + pulse * 0.18;
   composer.render();
+  window.__renderMs = Math.round((performance.now() - p0) * 100) / 100;
 }
+window.__setTier = (t) => { quality.tier = Math.max(0, Math.min(3, t | 0)); applyTier(); };
+window.__getPerf = () => ({ fps: Math.round(window.__fps || 0), tier: quality.tier, dpr: quality.dpr, renderMs: window.__renderMs || 0, hidden: document.hidden, visibility: document.visibilityState });
 
 // ============================================================ HUD
 const ui = {};
