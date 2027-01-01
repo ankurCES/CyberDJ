@@ -405,7 +405,8 @@ function render(now) {
   if (document.hidden && !firstFrame) return;
   const p0 = performance.now();
   const rawDt = (now - lastT) / 1000;
-  if (!firstFrame && rawDt < 0.0125) return;         // ~60 fps cap (rAF runs at 120 Hz on ProMotion)
+  const minInterval = (state.playing || state.busy || pulse > 0.02) ? 0.0125 : 0.026;   // 60 fps active, ~30 fps idle
+  if (!firstFrame && rawDt < minInterval) return;
   const dt = Math.min(0.05, rawDt); lastT = now; tAcc += dt; firstFrame = false;
   adaptQuality(Math.min(0.2, rawDt));
 
