@@ -80,8 +80,12 @@ rendered by a **QWebEngineView** and driven over **QWebChannel**:
 - **Scene** — displaced fresnel core + wireframe shell, 288-instance radial spectrum halo
   (bass → magenta, mids → violet/cyan, highs → lime), source & generated-loop **waveform rings**
   from the analysed peaks, a 7,000-point **particle projection** of the spectrum (custom GLSL,
-  additive), **volumetric light shafts** (additive noise-streaked cones) pulsing with the bass,
-  starfield, floor rings, **UnrealBloom** post-processing + ACES tone mapping.
+  additive), **bass-reactive volumetric lighting pulses** — a fast/slow bass-onset (kick)
+  detector fires: an expanding rim-lit light shell, a hot flare of the volumetric light shafts
+  (additive noise-streaked cones), the core halo glow, halo-bar flare, bloom kick and a camera
+  thump — plus starfield, floor rings, **UnrealBloom** post-processing + ACES tone mapping.
+- **Spectrum feed** — an 8192-sample power spectrum (≈0.17 s window; 2048 leaves the sub-100 Hz
+  bands between bins) mapped from −5…+50 dB to 0..1 at chunk rate, so kicks visibly jump.
 - **HUD** (HTML/CSS glassmorphism) — source analysis card (BPM/key/Camelot/LUFS/sections/mood
   badges), mood pad (valence×arousal canvas), song track faders → `music_track_trim`,
   transport + intensity/volume → `music_intensity`, DJ chat, skills modal (learned skills

@@ -173,20 +173,28 @@ class WebMainWindow(QMainWindow):
         self._pos, self._loop = pos, loop
 
     def _on_chunk(self, audio: np.ndarray) -> None:
+        """Log-band spectrum for the visuals. An 8192-sample window (≈0.17 s) is needed for
+        real resolution under 100 Hz (2048 samples has 23 Hz bins → low bands fall between bins);
+        band power in dB is mapped from [-5, +50] dB to 0..1."""
         self._last_chunk = audio
-        mono = audio.mean(axis=1)
-        if len(mono) < 64:
+        mono = audio.mean(axis=1).astype(np.float32)
+        if not hasattr(self, "_spec_buf"):
+            self._spec_buf = np.zeros(0, dtype=np.float32)
+        self._spec_buf = np.concatenate([self._spec_buf, mono])[-8192:]
+        n = len(self._spec_buf)
+        if n < 8192:
             return
-        spec = np.abs(np.fft.rfft(mono * np.hanning(len(mono))))
-        freqs = np.fft.rfftfreq(len(mono), 1 / self.player.rate)
+        spec = np.abs(np.fft.rfft(self._spec_buf * np.hanning(n))) ** 2
+        freqs = np.fft.rfftfreq(n, 1 / self.player.rate)
         edges = np.geomspace(35, 16000, BANDS + 1)
-        out = np.zeros(BANDS, dtype=np.float32)
+        out = np.zeros(BANDS, dtype=np.float64)
         for i in range(BANDS):
             m = (freqs >= edges[i]) & (freqs < edges[i + 1])
             if m.any():
                 out[i] = spec[m].mean()
-        db = 20 * np.log10(out + 1e-6)
-        self._bands = 0.6 * self._bands + 0.4 * np.clip((db + 62) / 62, 0, 1).astype(np.float32)
+        db = 10 * np.log10(out + 1e-9)
+        norm = np.clip((db + 5.0) / 55.0, 0, 1).astype(np.float32)
+        self._bands = 0.45 * self._bands + 0.55 * norm
 
     # ------------------------------------------------------------------ commands from JS
     def handle_cmd(self, action: str, payload: str) -> None:

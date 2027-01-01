@@ -138,6 +138,12 @@ make ui                                     # GUI (env -u QT_PLUGIN_PATH -u QML2
 - New HUD control = wire in `ui-web/main.js` `bindUI()` + `handle_cmd()` in `app/ui/web_window.py`.
 - Visual tuning knobs: bloom threshold/strength in `init3D()`, per-bar brightness in `render()`,
   particle shader multipliers in `partMat`. Check with `python tools/web_shot.py /tmp/ui.png --wait 6`.
+- Bass-reactive pulses: `triggerPulse()` is fired by the fast/slow bass-envelope onset detector
+  in `render()` (threshold 0.085, min interval 0.11 s). Deterministic debug hooks:
+  `window.__cyberdjPulse()` (force a pulse) and `window.__pulseCount` (onsets fired).
+- The spectrum feed (`_on_chunk` in `web_window.py` / `classic_window.py`) needs an 8192-sample
+  window and power bands (`10·log10`, mapped −5…+50 dB → 0..1) — a 2048 FFT leaves bands under
+  ~110 Hz empty and the visuals saturate.
 - WebGL is unavailable under `QT_QPA_PLATFORM=offscreen` — the page must keep working (HUD only);
   screenshots with 3D need the cocoa platform.
 - `CYBERDJ_CLASSIC_UI=1` selects the Qt-widget window (`classic_window.py`, still covered by `tests/test_ui.py`).

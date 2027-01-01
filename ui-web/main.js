@@ -42,7 +42,7 @@ function bandColor(t, out) {
 const spec = new Float32Array(BANDS);        // smoothed spectrum used by the visuals
 let renderer, composer, bloom, scene, camera;
 let core, coreMat, shell, halo, haloMesh, ringGroup, srcRing, songRing, srcPts, songPts, particles, partMat;
-let shafts = [], stars, floorRings;
+let shafts = [], stars, floorRings, pulseShells = [], haloGlow = null;
 let specTex, specData;
 const dummy = new THREE.Object3D();
 const tmpColor = new THREE.Color();
@@ -215,8 +215,8 @@ function init3D() {
     specTex.minFilter = specTex.magFilter = THREE.NearestFilter;
     specTex.needsUpdate = true;
     partMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uEnergy: { value: 0 }, uSpec: { value: specTex }, uPR: { value: renderer.getPixelRatio() } },
-      vertexShader: `uniform float uTime; uniform float uEnergy; uniform sampler2D uSpec; uniform float uPR;
+      uniforms: { uTime: { value: 0 }, uEnergy: { value: 0 }, uPulse: { value: 0 }, uSpec: { value: specTex }, uPR: { value: renderer.getPixelRatio() } },
+      vertexShader: `uniform float uTime; uniform float uEnergy; uniform float uPulse; uniform sampler2D uSpec; uniform float uPR;
         attribute float aAngle, aBand, aY, aR, aSeed, aSize;
         varying vec3 vColor; varying float vA;
         ${NOISE_GLSL}
@@ -227,13 +227,13 @@ function init3D() {
         void main(){
           float band = texture2D(uSpec, vec2((floor(aBand * 47.0) + 0.5) / 48.0, 0.5)).r;
           float ang = aAngle + uTime * (0.025 + 0.11 * aSeed) * (0.35 + uEnergy);
-          float r = aR + band * (0.55 + 1.9 * aSeed) + (vnoise(vec3(aSeed*9.0, uTime*0.25, 0.0)) - 0.5) * 0.35;
+          float r = aR + band * (0.55 + 1.9 * aSeed) + (vnoise(vec3(aSeed*9.0, uTime*0.25, 0.0)) - 0.5) * 0.35 + uPulse * (0.18 + 0.9 * aSeed);
           float y = aY * (1.0 + band * 1.25) + sin(uTime * 0.9 + aSeed * 31.0) * 0.10 + band * aSeed * 0.55;
           vec3 p = vec3(cos(ang) * r, y, sin(ang) * r);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = aSize * (17.0 / max(0.5, -mv.z)) * uPR * (0.65 + band * 1.25);
-          vColor = palette(aBand) * (0.22 + band * 0.80);
+          vColor = palette(aBand) * (0.22 + band * 0.80 + uPulse * 0.35);
           vA = 0.24 + band * 0.36;
         }`,
       fragmentShader: `varying vec3 vColor; varying float vA;
@@ -252,15 +252,17 @@ function init3D() {
   // ---- volumetric light shafts (additive cones from the core) ----
   {
     const shaftMat = (cA, cB) => new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uIntensity: { value: 0.35 }, uColorA: { value: new THREE.Color(cA) }, uColorB: { value: new THREE.Color(cB) } },
+      uniforms: { uTime: { value: 0 }, uIntensity: { value: 0.35 }, uPulse: { value: 0 },
+                  uColorA: { value: new THREE.Color(cA) }, uColorB: { value: new THREE.Color(cB) } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform float uTime; uniform float uIntensity; uniform vec3 uColorA; uniform vec3 uColorB; varying vec2 vUv;
+      fragmentShader: `uniform float uTime; uniform float uIntensity; uniform float uPulse; uniform vec3 uColorA; uniform vec3 uColorB; varying vec2 vUv;
         void main(){
           float streak = 0.55 + 0.45 * sin(vUv.x * 113.0 + sin(vUv.x * 37.0) * 3.0);
           streak *= 0.72 + 0.28 * sin(vUv.x * 61.0 + uTime * 0.35);
           float along = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
-          float a = streak * along * uIntensity;
+          float a = streak * along * (uIntensity + uPulse * 1.45);
           vec3 col = mix(uColorA, uColorB, vUv.y);
+          col += uPulse * vec3(1.0, 0.62, 0.95) * 0.32;      // hot pink-white flash on a bass hit
           gl_FragColor = vec4(col * a, a);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -276,7 +278,7 @@ function init3D() {
       cone.renderOrder = 2;
       pivot.add(cone);
       scene.add(pivot);
-      shafts.push({ pivot, mat: cone.material });
+      shafts.push({ pivot, mat: cone.material, cone });
     }
   }
 
@@ -290,6 +292,43 @@ function init3D() {
       floorRings.add(ring);
     }
     scene.add(floorRings);
+  }
+
+  // ---- bass-pulse volumetrics: expanding light shells + camera-facing core halo ----
+  {
+    const shellMat = () => new THREE.ShaderMaterial({
+      uniforms: { uFade: { value: 0 }, uColorA: { value: new THREE.Color(0xff3fd8) }, uColorB: { value: new THREE.Color(0x59e6ff) } },
+      vertexShader: `varying vec3 vN; varying vec3 vV;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uFade; uniform vec3 uColorA; uniform vec3 uColorB; varying vec3 vN; varying vec3 vV;
+        void main(){
+          float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.4);
+          float band = smoothstep(0.15, 0.95, f);
+          vec3 col = mix(uColorA, uColorB, band);
+          gl_FragColor = vec4(col * band * uFade * 1.2, band * uFade);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), shellMat());
+      m.visible = false; m.renderOrder = 3; scene.add(m);
+      pulseShells.push({ mesh: m, life: 99, dur: 1.0, active: false });
+    }
+    haloGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      uniforms: { uAlpha: { value: 0 }, uColorA: { value: new THREE.Color(0xff4fd8) }, uColorB: { value: new THREE.Color(0x46e0ff) } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform float uAlpha; uniform vec3 uColorA; uniform vec3 uColorB; varying vec2 vUv;
+        void main(){
+          float d = length(vUv - 0.5) * 2.0;
+          float a = pow(max(0.0, 1.0 - d), 3.2) * uAlpha;
+          vec3 col = mix(uColorB, uColorA, smoothstep(0.0, 0.55, d));
+          gl_FragColor = vec4(col * a, a);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    haloGlow.renderOrder = 1;
+    scene.add(haloGlow);
   }
 
   // ---- post-processing: bloom ----
@@ -314,6 +353,17 @@ function init3D() {
 }
 
 let lastT = performance.now(), tAcc = 0, spinAcc = 0, ringSpin = 0, energyS = 0, bassS = 0;
+let bassFast = 0, bassSlow = 0, pulse = 0, lastOnset = -1;
+function triggerPulse(strength) {
+  let sh = null;
+  for (const q of pulseShells) { if (!q.active) { sh = q; break; } if (!sh || q.life > sh.life) sh = q; }
+  if (!sh) return;
+  pulseCount++; window.__pulseCount = pulseCount;
+  sh.active = true; sh.life = 0; sh.dur = 0.95 + (1 - Math.min(1, strength)) * 0.35;
+  sh.mesh.visible = true; sh.mesh.scale.setScalar(1.1);
+}
+window.__cyberdjPulse = () => { pulse = 1.0; triggerPulse(0.8); };   // deterministic hook (tests / screenshots)
+let pulseCount = 0;
 function render(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; tAcc += dt;
 
@@ -325,22 +375,51 @@ function render(now) {
     else if (state.busy) target = 0.22 + 0.2 * Math.sin(tAcc * 5.0 + i * 0.5) * (0.5 + 0.5 * Math.sin(tAcc * 1.7));
     else target = 0.07 + 0.055 * Math.sin(tAcc * 0.9 + i * 0.37) + 0.03 * Math.sin(tAcc * 0.31 + i * 0.9);
     spec[i] += (target - spec[i]) * Math.min(1, dt * 9);
-    sum += spec[i]; if (i < 8) bass += spec[i];
+    sum += spec[i]; if (i < 9) bass += spec[i];
   }
-  const energy = sum / BANDS, bassE = bass / 8;
+  const energy = sum / BANDS, bassE = bass / 9;
   energyS += (energy - energyS) * Math.min(1, dt * 5); bassS += (bassE - bassS) * Math.min(1, dt * 8);
+  // bass-onset (kick) detector: fast vs slow envelope → volumetric pulse
+  bassFast += (bassE - bassFast) * Math.min(1, dt * 26);
+  bassSlow += (bassE - bassSlow) * Math.min(1, dt * 2.2);
+  if (state.playing && bassFast - bassSlow > 0.085 && tAcc - lastOnset > 0.11) {
+    lastOnset = tAcc; pulse = 1.0; triggerPulse(bassFast);
+  }
+  pulse *= Math.exp(-dt * 3.4);
 
   // uniforms
   for (let i = 0; i < BANDS; i++) specData[i] = spec[i];
   specTex.needsUpdate = true;
-  coreMat.uniforms.uTime.value = tAcc; coreMat.uniforms.uBass.value = bassS; coreMat.uniforms.uEnergy.value = energyS;
-  partMat.uniforms.uTime.value = tAcc; partMat.uniforms.uEnergy.value = energyS;
-  for (const s of shafts) { s.mat.uniforms.uTime.value = tAcc; s.mat.uniforms.uIntensity.value = 0.04 + energyS * 0.15 + bassS * 0.12; }
+  coreMat.uniforms.uTime.value = tAcc; coreMat.uniforms.uBass.value = bassS * 0.5 + bassFast * 0.35 + pulse * 0.45; coreMat.uniforms.uEnergy.value = energyS;
+  partMat.uniforms.uTime.value = tAcc; partMat.uniforms.uEnergy.value = energyS; partMat.uniforms.uPulse.value = pulse;
+  for (const s of shafts) {
+    s.mat.uniforms.uTime.value = tAcc;
+    s.mat.uniforms.uIntensity.value = 0.04 + energyS * 0.15 + bassS * 0.12;
+    s.mat.uniforms.uPulse.value = pulse * 0.9;
+    const sc = 1 + pulse * 0.20 + bassFast * 0.06; s.cone.scale.set(sc, 1, sc);
+  }
+  // pulse shells: expanding rim-lit spheres
+  for (const sh of pulseShells) {
+    if (!sh.active) continue;
+    sh.life += dt; const k = sh.life / sh.dur;
+    if (k >= 1) { sh.active = false; sh.mesh.visible = false; continue; }
+    const e = 1 - Math.pow(1 - k, 2.4);
+    sh.mesh.scale.setScalar(1.15 + e * 4.4);
+    sh.mesh.material.uniforms.uFade.value = Math.pow(1 - k, 1.5) * (0.72 + 0.6 * bassFast) * 0.9;
+  }
+  // camera-facing core halo haze
+  if (haloGlow) {
+    haloGlow.position.set(0, 0.05, 0);
+    haloGlow.quaternion.copy(camera.quaternion);
+    const hs = 4.6 + bassFast * 1.3 + pulse * 1.6;
+    haloGlow.scale.set(hs, hs, 1);
+    haloGlow.material.uniforms.uAlpha.value = 0.10 + bassFast * 0.20 + pulse * 0.17;
+  }
 
   // motion
   spinAcc += dt * (0.25 + (state.busy ? 2.2 : 0));
   core.rotation.y = spinAcc * 0.5; core.rotation.x = Math.sin(tAcc * 0.3) * 0.2;
-  const cs = 1.0 + bassS * 0.10 + (state.busy ? 0.03 * Math.sin(tAcc * 9.0) : 0);
+  const cs = 1.0 + bassFast * 0.08 + pulse * 0.10 + (state.busy ? 0.03 * Math.sin(tAcc * 9.0) : 0);
   core.scale.setScalar(cs);
   shell.rotation.y = -spinAcc * 0.35; shell.rotation.z = tAcc * 0.07;
   shell.scale.setScalar(1.0 + bassS * 0.06);
@@ -352,13 +431,13 @@ function render(now) {
       const a = (i / BAR_COUNT) * Math.PI * 2;
       const v = spec[Math.floor(i / BAR_COUNT * BANDS) % BANDS];
       const vv = Math.pow(Math.min(1, v), 1.35);
-      const h = 0.06 + vv * 0.92 + (state.busy ? 0.04 : 0);
+      const h = 0.06 + vv * 0.92 * (1 + pulse * 0.20) + (state.busy ? 0.04 : 0);
       const x = Math.cos(a) * R, z = Math.sin(a) * R;
       dummy.position.set(x, 0, z); dummy.rotation.set(0, -a, 0); dummy.scale.set(1, h, 1); dummy.updateMatrix();
       haloMesh.setMatrixAt(i, dummy.matrix);
       dummy.position.set(x, 0, z); dummy.scale.set(1, -h, 1); dummy.updateMatrix();
       haloMesh.setMatrixAt(i + BAR_COUNT, dummy.matrix);
-      bandColor(i / BAR_COUNT, tmpColor).multiplyScalar(0.20 + vv * 0.85);
+      bandColor(i / BAR_COUNT, tmpColor).multiplyScalar(0.20 + vv * 0.85 + pulse * 0.17);
       haloMesh.setColorAt(i, tmpColor); haloMesh.setColorAt(i + BAR_COUNT, tmpColor);
     }
     haloMesh.instanceMatrix.needsUpdate = true;
@@ -376,13 +455,13 @@ function render(now) {
   for (const s of shafts) s.pivot.rotation.y += dt * (0.05 + energyS * 0.25);
 
   // camera: parallax + bass pulse
-  camZ += ((8.7 - bassS * 0.35) - camZ) * Math.min(1, dt * 3);
+  camZ += ((8.7 - bassFast * 0.25 - pulse * 1.0 * 0.15) - camZ) * Math.min(1, dt * 3);
   camera.position.x += (mouseX * 0.75 - camera.position.x) * Math.min(1, dt * 2.2);
   camera.position.y += ((1.45 - mouseY * 0.35) - camera.position.y) * Math.min(1, dt * 2.2);
   camera.position.z = camZ;
   camera.lookAt(0, 0.05, 0);
 
-  bloom.strength = 0.30 + energyS * 0.30 + bassS * 0.10;
+  bloom.strength = 0.30 + energyS * 0.30 + bassS * 0.10 + pulse * 0.18;
   composer.render();
 }
 
@@ -648,7 +727,13 @@ function startDemo() {
   const peaks = Array.from({ length: 256 }, (_, i) => 0.25 + 0.55 * Math.abs(Math.sin(i * 0.11) * Math.sin(i * 0.037 + 1)) * (0.6 + 0.4 * Math.sin(i * 0.5)));
   const demoState = () => {
     const tt = performance.now() / 1000;
-    const spectrum = Array.from({ length: BANDS }, (_, i) => Math.max(0, (0.85 - i / 60) * (0.35 + 0.65 * Math.pow(Math.abs(Math.sin(tt * (2.2 + i * 0.05) + i * 0.7)), 1.6)) + 0.05));
+    const beatLen = 60 / 124, ph = (tt % beatLen) / beatLen;
+    const kickE = Math.pow(Math.max(0, 1 - ph), 2.4);
+    const spectrum = Array.from({ length: BANDS }, (_, i) => {
+      const base = Math.max(0, 0.80 - i / 60) * (0.28 + 0.55 * Math.pow(Math.abs(Math.sin(tt * (2.2 + i * 0.05) + i * 0.7)), 1.6)) + 0.05;
+      const kick = i < 12 ? kickE * (1 - i / 14) * 1.05 : 0;
+      return Math.min(1, (i < 12 ? base * 0.5 : base) + kick);
+    });
     applyState({
       playing: true, position: (tt % 17.6), loop: 17.6, spectrum, busy: false,
       source: { title: 'source.wav (YouTube)', bpm: 119.7, tonic: 'A', mode: 'major', camelot: '11B', lufs: -12.9, swing: 0.18, density: 4.6,

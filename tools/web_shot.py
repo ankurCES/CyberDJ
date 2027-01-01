@@ -46,7 +46,7 @@ def main() -> int:
     def shoot():
         if args.js:
             v.page().runJavaScript(args.js)
-        QTimer.singleShot(400, lambda: (v.grab().save(args.out), print("saved", args.out), app.quit()))
+        QTimer.singleShot(160 if args.js else 400, lambda: (v.grab().save(args.out), print("saved", args.out), app.quit()))
 
     QTimer.singleShot(int(args.wait * 1000), shoot)
     QTimer.singleShot(int(args.wait * 1000) + 12000, app.quit)
